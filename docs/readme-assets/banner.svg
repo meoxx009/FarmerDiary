@@ -91,20 +91,20 @@
       <path d="M28 17v22M28 24c-4-4-8-3-8-3s0 4 4 8M28 24c4-4 8-3 8-3s0 4-4 8M28 31c-4-4-7-3-7-3s0 4 4 7M28 31c4-4 7-3 7-3s0 4-4 7" fill="none" stroke="#08090B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
     </g>
 
-    <!-- Eyebrow label -->
-    <text x="160" y="114" class="chip-text" letter-spacing="1.6" fill="#4A5156" opacity="0.82">INDIAN FARM DECISION COMPANION</text>
-
-    <!-- Main wordmark + lime dot -->
-    <text x="158" y="148" class="wordmark" font-size="34">FarmerDiary</text>
-
-    <!-- Hero Headline with powder-blue highlight swipe + single crisp lime dot -->
-    <rect x="444" y="213" width="230" height="44" rx="12" fill="#D9E8E7" class="swipe-bar" />
-    <text x="88" y="247" class="tagline" font-size="40">
-      Right mandi. Right time. Right profit
-    </text>
-    <circle cx="718" cy="242" r="7.5" fill="#CDF22B" stroke="#08090B" stroke-width="1.6">
+    <!-- Eyebrow label + crisp lime accent dot (left-anchored, font-metric safe) -->
+    <circle cx="165" cy="109" r="5" fill="#CDF22B" stroke="#08090B" stroke-width="1.4">
       <animate attributeName="opacity" values="1;0.65;1" dur="3.6s" repeatCount="indefinite" />
     </circle>
+    <text x="178" y="114" class="chip-text" letter-spacing="1.6" fill="#4A5156" opacity="0.82">INDIAN FARM DECISION COMPANION</text>
+
+    <!-- Main wordmark -->
+    <text x="158" y="148" class="wordmark" font-size="34">FarmerDiary</text>
+
+    <!-- Hero Headline with left-anchored animated powder-blue underline (font-metric safe) -->
+    <text x="88" y="242" class="tagline" font-size="40">
+      Right mandi. Right time. Right profit.
+    </text>
+    <rect x="88" y="254" width="212" height="5" rx="2.5" fill="#A8C9C8" opacity="0.85" class="swipe-bar" />
 
     <!-- Hindi concise tagline -->
     <text x="88" y="294" class="hindi-sub" font-size="20">
