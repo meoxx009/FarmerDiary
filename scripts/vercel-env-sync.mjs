@@ -1,4 +1,4 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -41,15 +41,28 @@ function isExcludedName(name) {
   );
 }
 
-const VERCEL_BIN = process.platform === "win32" ? "vercel.cmd" : "vercel";
+function runVercel(args, input) {
+  if (process.platform === "win32") {
+    return spawnSync("cmd.exe", ["/d", "/s", "/c", "vercel.cmd", ...args], {
+      input,
+      encoding: "utf8",
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+    });
+  }
+  return spawnSync("vercel", args, {
+    input,
+    encoding: "utf8",
+    stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+  });
+}
 
 function getExistingVercelEnvNames(target = "production") {
-  const out = execFileSync(VERCEL_BIN, ["env", "ls", target], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const res = runVercel(["env", "ls", target]);
+  if (res.status !== 0) {
+    throw new Error(`vercel env ls failed with status ${res.status ?? 1}`);
+  }
   const names = new Set();
-  for (const line of out.split(/\r?\n/)) {
+  for (const line of (res.stdout || "").split(/\r?\n/)) {
     const m = /^\s*([A-Z][A-Z0-9_]{2,})\s+/.exec(line);
     if (m) names.add(m[1]);
   }
@@ -95,11 +108,7 @@ function main() {
     const args = forceUpdate && existingRemote.has(name)
       ? ["env", "add", name, "production", "--force"]
       : ["env", "add", name, "production"];
-    const res = spawnSync(VERCEL_BIN, args, {
-      input: value,
-      encoding: "utf8",
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+    const res = runVercel(args, value);
     if (res.status === 0) {
       console.log(`${name}: OK`);
     } else {
