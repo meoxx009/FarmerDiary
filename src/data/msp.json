@@ -1,0 +1,37 @@
+{
+  "wheat": {
+    "crop": "wheat",
+    "season": "RMS 2025-26",
+    "pricePerQuintal": 2425,
+    "source": "CACP / PIB (RMS 2025-26)",
+    "note": "Official Minimum Support Price for Wheat RMS 2025-26"
+  },
+  "soybean": {
+    "crop": "soybean",
+    "season": "KMS",
+    "pricePerQuintal": null,
+    "source": "TODO: fill from CACP",
+    "note": "MSP not applicable / not loaded"
+  },
+  "onion": {
+    "crop": "onion",
+    "season": "N/A",
+    "pricePerQuintal": null,
+    "source": "TODO: fill from CACP",
+    "note": "MSP not applicable / not loaded"
+  },
+  "tomato": {
+    "crop": "tomato",
+    "season": "N/A",
+    "pricePerQuintal": null,
+    "source": "TODO: fill from CACP",
+    "note": "MSP not applicable / not loaded"
+  },
+  "potato": {
+    "crop": "potato",
+    "season": "N/A",
+    "pricePerQuintal": null,
+    "source": "TODO: fill from CACP",
+    "note": "MSP not applicable / not loaded"
+  }
+}

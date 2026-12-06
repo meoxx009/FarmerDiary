@@ -1,0 +1,722 @@
+[
+  {
+    "cropId": "wheat",
+    "nameEn": "Wheat",
+    "season": "Rabi",
+    "marketingYear": "RMS 2025-26",
+    "pricePerQtl": 2425,
+    "source": "CACP / PIB (RMS 2025-26)",
+    "sourceUrl": "CACP / PIB (RMS 2025-26)",
+    "verifiedOn": "2026-12-06"
+  },
+  {
+    "cropId": "paddy",
+    "nameEn": "Paddy (Dhan)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "rice",
+    "nameEn": "Rice",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "maize",
+    "nameEn": "Maize",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "bajra",
+    "nameEn": "Bajra (Pearl Millet)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "jowar",
+    "nameEn": "Jowar (Sorghum)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "barley",
+    "nameEn": "Barley",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "ragi",
+    "nameEn": "Ragi (Finger Millet)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "chana",
+    "nameEn": "Bengal Gram (Chana)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "arhar",
+    "nameEn": "Arhar / Tur (Pigeon Pea)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "moong",
+    "nameEn": "Green Gram (Moong)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "urad",
+    "nameEn": "Black Gram (Urad)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "masoor",
+    "nameEn": "Lentil (Masoor)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "rajma",
+    "nameEn": "Kidney Beans (Rajma)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "soybean",
+    "nameEn": "Soybean",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "mustard",
+    "nameEn": "Mustard (Sarson)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "groundnut",
+    "nameEn": "Groundnut (Peanut)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "sesame",
+    "nameEn": "Sesame (Til)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "sunflower",
+    "nameEn": "Sunflower",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "castor",
+    "nameEn": "Castor Seed",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "linseed",
+    "nameEn": "Linseed (Alsi)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "onion",
+    "nameEn": "Onion",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "tomato",
+    "nameEn": "Tomato",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "potato",
+    "nameEn": "Potato",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "garlic",
+    "nameEn": "Garlic",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "ginger",
+    "nameEn": "Ginger",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cauliflower",
+    "nameEn": "Cauliflower",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cabbage",
+    "nameEn": "Cabbage",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "brinjal",
+    "nameEn": "Brinjal (Eggplant)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "okra",
+    "nameEn": "Okra (Bhindi)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "peas",
+    "nameEn": "Green Peas",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "green_chilli",
+    "nameEn": "Green Chilli",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "carrot",
+    "nameEn": "Carrot",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "radish",
+    "nameEn": "Radish",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "bottle_gourd",
+    "nameEn": "Bottle Gourd (Lauki)",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "bitter_gourd",
+    "nameEn": "Bitter Gourd (Karela)",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cucumber",
+    "nameEn": "Cucumber (Kheera)",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "pumpkin",
+    "nameEn": "Pumpkin (Kaddu)",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "spinach",
+    "nameEn": "Spinach (Palak)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "sweet_potato",
+    "nameEn": "Sweet Potato",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "banana",
+    "nameEn": "Banana",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "mango",
+    "nameEn": "Mango",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "apple",
+    "nameEn": "Apple",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "orange",
+    "nameEn": "Orange (Santra)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "pomegranate",
+    "nameEn": "Pomegranate (Anar)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "grapes",
+    "nameEn": "Grapes",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "guava",
+    "nameEn": "Guava (Amrood)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "papaya",
+    "nameEn": "Papaya",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "watermelon",
+    "nameEn": "Watermelon",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "lemon",
+    "nameEn": "Lemon (Nimbu)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "turmeric",
+    "nameEn": "Turmeric (Haldi)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cumin",
+    "nameEn": "Cumin Seed (Jeera)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "coriander",
+    "nameEn": "Coriander Seed (Dhaniya)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "red_chilli",
+    "nameEn": "Dry Red Chilli",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "fenugreek",
+    "nameEn": "Fenugreek Seeds (Methi)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "fennel",
+    "nameEn": "Fennel Seed (Saunf)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "black_pepper",
+    "nameEn": "Black Pepper",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cardamom",
+    "nameEn": "Cardamom (Elaichi)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "cotton",
+    "nameEn": "Cotton (Kapas)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "jute",
+    "nameEn": "Jute (Patsan)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "marigold",
+    "nameEn": "Marigold (Genda)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "rose",
+    "nameEn": "Rose (Gulab)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "jasmine",
+    "nameEn": "Jasmine (Mogra)",
+    "season": "Zaid",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "coconut",
+    "nameEn": "Coconut (per 100 / piece)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "arecanut",
+    "nameEn": "Arecanut (Supari)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "tea",
+    "nameEn": "Tea Leaves",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "coffee",
+    "nameEn": "Coffee Beans",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "sugarcane",
+    "nameEn": "Sugarcane (Ganna)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "jaggery",
+    "nameEn": "Jaggery (Gur)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "betel_leaf",
+    "nameEn": "Betel Leaves (Paan)",
+    "season": "Kharif",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "tamarind",
+    "nameEn": "Tamarind (Imli)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  },
+  {
+    "cropId": "honey",
+    "nameEn": "Honey (Shahad)",
+    "season": "Rabi",
+    "marketingYear": "",
+    "pricePerQtl": null,
+    "source": "",
+    "sourceUrl": "",
+    "verifiedOn": ""
+  }
+]

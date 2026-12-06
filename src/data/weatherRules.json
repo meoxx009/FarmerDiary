@@ -1,0 +1,110 @@
+[
+  {
+    "id": "rule-wind-rain-spray",
+    "crop": "*",
+    "season": "*",
+    "trigger": "high_wind_or_rain",
+    "titleEn": "Avoid spraying today",
+    "titleHi": "आज छिड़काव से बचें",
+    "adviceEn": "Wind or rain probability is elevated today. Hold foliar sprays so chemicals do not drift or wash off.",
+    "adviceHi": "आज तेज़ हवा या बारिश की संभावना है। दवा उड़ने या धुलने से बचाने के लिए आज छिड़काव टालें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-heavy-rain-drainage",
+    "crop": "*",
+    "season": "*",
+    "trigger": "heavy_rain",
+    "titleEn": "Plan harvest and drainage",
+    "titleHi": "कटाई व जल निकासी की तैयारी करें",
+    "adviceEn": "Heavy rainfall is forecast in the coming days. Clear field bund drains and move harvested produce under cover.",
+    "adviceHi": "आने वाले दिनों में भारी बारिश के संकेत हैं। खेत की मेड़ व नालियाँ साफ रखें और कटी उपज को सुरक्षित ढकें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-hot-dry-irrigation",
+    "crop": "*",
+    "season": "*",
+    "trigger": "hot_and_dry",
+    "titleEn": "Check irrigation timing",
+    "titleHi": "सिंचाई के समय की जांच करें",
+    "adviceEn": "High daytime temperatures with low humidity increase evaporation. Prefer early morning or evening irrigation.",
+    "adviceHi": "अधिक तापमान और कम नमी से वाष्पीकरण बढ़ता है। सिंचाई सुबह जल्दी या शाम के समय करें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-wheat-rabi-humidity",
+    "crop": "wheat",
+    "season": "rabi",
+    "trigger": "high_humidity",
+    "titleEn": "Watch Rabi wheat leaves for rust",
+    "titleHi": "रबी गेहूँ में रतुआ की निगरानी करें",
+    "adviceEn": "Persistent morning humidity in Rabi season can support yellow rust spotting. Inspect lower leaves and confirm any spray with KVK.",
+    "adviceHi": "रबी में लगातार नमी से पीला रतुआ दिख सकता है। निचली पत्तियों की जांच करें और किसी भी उपचार के लिए KVK से पुष्टि लें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-soybean-kharif-drainage",
+    "crop": "soybean",
+    "season": "kharif",
+    "trigger": "heavy_rain",
+    "titleEn": "Protect Kharif soybean from waterlogging",
+    "titleHi": "खरीफ सोयाबीन में जलभराव रोकें",
+    "adviceEn": "Soybean roots are sensitive to standing water during Kharif rains. Open surface furrows for quick drainage.",
+    "adviceHi": "खरीफ बारिश में सोयाबीन को खड़े पानी से नुकसान हो सकता है। खेत से अतिरिक्त पानी निकलने की नाली खुली रखें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-onion-storage-humidity",
+    "crop": "onion",
+    "season": "*",
+    "trigger": "high_humidity",
+    "titleEn": "Dry and ventilate onion lots",
+    "titleHi": "प्याज़ के भंडारण में हवा व सुखाव रखें",
+    "adviceEn": "Humid weather increases neck-rot risk in harvested onions. Keep bulbs shaded, dry, and well ventilated.",
+    "adviceHi": "अधिक नमी से प्याज़ में सड़न बढ़ सकती है। कटी फसल को छायादार और हवादार स्थान पर रखें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-tomato-humid-watch",
+    "crop": "tomato",
+    "season": "*",
+    "trigger": "high_humidity",
+    "titleEn": "Tomato foliage wetness watch",
+    "titleHi": "टमाटर की पत्तियों पर नमी की निगरानी",
+    "adviceEn": "High humidity favours early/late blight on tomato leaves. Prefer root-zone irrigation and inspect lower leaves.",
+    "adviceHi": "नमी अधिक रहने पर टमाटर में झुलसा रोग का खतरा बढ़ता है। जड़ के पास सिंचाई करें और पत्तियाँ जांचते रहें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-potato-rabi-frost-humid",
+    "crop": "potato",
+    "season": "rabi",
+    "trigger": "high_humidity",
+    "titleEn": "Check Rabi potato canopy",
+    "titleHi": "रबी आलू की फसल की जांच करें",
+    "adviceEn": "Cool, damp Rabi mornings raise blight pressure in potato canopies. Avoid overhead watering and check KVK bulletins.",
+    "adviceHi": "ठंडी व नम रबी सुबह में आलू में झुलसा रोग का जोखिम बढ़ता है। ऊपर से फव्वारा सिंचाई टालें और KVK सलाह देखें।",
+    "source": "General guidance",
+    "verified": false
+  },
+  {
+    "id": "rule-calm-clear-window",
+    "crop": "*",
+    "season": "*",
+    "trigger": "calm_clear",
+    "titleEn": "Routine field work window",
+    "titleHi": "सामान्य खेत कार्य के लिए उपयुक्त समय",
+    "adviceEn": "No severe rain or wind trigger is active in the near forecast. Good window for weeding, inspection, or sun-drying.",
+    "adviceHi": "आने वाले दिनों में तेज़ हवा या भारी बारिश का बड़ा संकेत नहीं है। निराई-गुड़ाई और फसल जांच के लिए समय अनुकूल है।",
+    "source": "General guidance",
+    "verified": false
+  }
+]

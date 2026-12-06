@@ -1,0 +1,38 @@
+[
+  {
+    "id": "kharif",
+    "nameEn": "Kharif",
+    "nameHi": "खरीफ़",
+    "start": "06-01",
+    "end": "10-31",
+    "sowingNote": "Jun-Jul",
+    "harvestNote": "Sep-Oct",
+    "source": "General guidance",
+    "verified": false,
+    "todo": "TODO: Verify regional Kharif sowing/harvest dates with ICAR / state agriculture department documents."
+  },
+  {
+    "id": "rabi",
+    "nameEn": "Rabi",
+    "nameHi": "रबी",
+    "start": "11-01",
+    "end": "03-31",
+    "sowingNote": "Oct-Dec",
+    "harvestNote": "Mar-Apr",
+    "source": "General guidance",
+    "verified": false,
+    "todo": "TODO: Verify regional Rabi sowing/harvest dates with ICAR / state agriculture department documents."
+  },
+  {
+    "id": "zaid",
+    "nameEn": "Zaid",
+    "nameHi": "ज़ायद",
+    "start": "04-01",
+    "end": "05-31",
+    "sowingNote": "Mar-Apr",
+    "harvestNote": "May-Jun",
+    "source": "General guidance",
+    "verified": false,
+    "todo": "TODO: Verify regional Zaid sowing/harvest dates with ICAR / state agriculture department documents."
+  }
+]

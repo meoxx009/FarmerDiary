@@ -1,0 +1,4 @@
+{
+  "note": "Optional official yield reference dataset (empty by default). Supply verified ICAR or state agriculture department figures here; the planner never invents yields.",
+  "entries": []
+}

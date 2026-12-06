@@ -1,0 +1,19 @@
+# Keep Vercel deployments lean (never exclude src/, public/, data/msp.json, or next.config.ts)
+/docs/qa-screenshots
+/e2e
+/test-results
+/playwright-report
+/coverage
+/.agent
+/.agents
+/.gemini
+/.gsd
+/adapters
+/GSD-STYLE.md
+/PROJECT_RULES.md
+/model_capabilities.yaml
+/VERSION
+/scripts/search_repo.*
+/scripts/setup_search.*
+/scripts/validate-*
+*.log

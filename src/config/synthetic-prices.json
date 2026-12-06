@@ -1,0 +1,23 @@
+{
+  "synthetic": true,
+  "disclaimer": "Deterministic synthetic ranges per category for demo/UI preview only; not real market statistics.",
+  "categoryDefaults": {
+    "cereal": { "modalMin": 1950, "modalMax": 3400, "volatility": 0.014, "spread": 110 },
+    "pulse": { "modalMin": 5200, "modalMax": 8600, "volatility": 0.018, "spread": 220 },
+    "oilseed": { "modalMin": 4400, "modalMax": 7400, "volatility": 0.019, "spread": 190 },
+    "vegetable": { "modalMin": 1100, "modalMax": 3800, "volatility": 0.036, "spread": 220 },
+    "fruit": { "modalMin": 2200, "modalMax": 6800, "volatility": 0.032, "spread": 320 },
+    "spice": { "modalMin": 7500, "modalMax": 22000, "volatility": 0.024, "spread": 520 },
+    "fibre": { "modalMin": 5100, "modalMax": 7600, "volatility": 0.017, "spread": 180 },
+    "flower": { "modalMin": 1800, "modalMax": 5200, "volatility": 0.042, "spread": 280 },
+    "plantation": { "modalMin": 2800, "modalMax": 18000, "volatility": 0.022, "spread": 360 },
+    "other": { "modalMin": 1600, "modalMax": 5600, "volatility": 0.024, "spread": 180 }
+  },
+  "cropOverrides": {
+    "wheat": { "modal": 2485, "volatility": 0.012, "spread": 95 },
+    "soybean": { "modal": 4620, "volatility": 0.018, "spread": 160 },
+    "onion": { "modal": 2180, "volatility": 0.036, "spread": 240 },
+    "tomato": { "modal": 1850, "volatility": 0.048, "spread": 260 },
+    "potato": { "modal": 1640, "volatility": 0.028, "spread": 150 }
+  }
+}

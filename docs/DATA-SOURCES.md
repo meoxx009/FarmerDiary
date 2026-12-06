@@ -1,0 +1,20 @@
+# FarmerDiary Data Source Audit
+
+Audited directly against `src/hooks/*`, `src/lib/data/*`, `src/lib/engine/*`, `src/components/*`, `src/app/api/*`, and `src/data/*`.
+
+| Feature (`/route`) | Component / Flow | Current Source (Mock / Real) | Real Source Available (Name) | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Home** (`/home`) | Latest Price, Nearby Mandis & Decision Card | **Mock** (uses synthetic price series when `NEXT_PUBLIC_DATA_MODE !== "live"` or units unconfirmed) | Agmarknet via `data.gov.in` (`/api/prices`) | Ready to wire (`DATA_MODE=live` + `DATA_GOV_UNITS_CONFIRMED=true`) |
+| **Home** (`/home`) | Weather Strip | **Mock** (`getForecast` deterministic RNG in `src/lib/data/weather.ts`) | Open-Meteo (`/api/weather`) | Needs wiring to `/api/weather` |
+| **Home** (`/home`) | Season Diary Snapshot | **Real** (local-first IndexedDB via `Dexie`: `db.seasons`, `db.expenses`) | On-device IndexedDB (`Dexie`) | Real |
+| **Prices** (`/prices`) | Govt Mandi Rates, Chart & Nearby Comparison | **Mock** (`usePricesData` defaults to `demo`; `/api/prices` fetches `api.data.gov.in` in `live` mode) | Agmarknet via `data.gov.in` (`/api/prices`) | Ready to wire (`DATA_MODE=live` + `DATA_GOV_UNITS_CONFIRMED=true`) |
+| **Prices** (`/prices`) | MSP Tab | **Real (partial)** (`src/data/msp.json`: Wheat RMS 2025-26 = ₹2,425 verified; 4 others `null`) | CACP / PIB official MSP notification | Partial (needs full crop list in `data/msp.json` with `null` -> `"Abhi data nahi mila"`) |
+| **Prices** (`/prices`) | Verified Buyer Offer Board | **Honest Empty MVP** (`listVerifiedOffers` returns `[]`; buyer interest saved locally in `Dexie`) | Verified corporate buyer intake (post-MVP) | Honest Empty MVP (never fabricated) |
+| **Profit** (`/profit`) | City A/B Mandis Panels & Net Profit Receipt | **Mock prices + Real local calc** (`getCityMandiPrices` uses synthetic rows in `demo`; receipt math & Dexie costs are real) | Agmarknet via `data.gov.in` (`/api/prices`) + local `Dexie` | Needs real price & history wiring via `/api/prices` |
+| **Diary** (`/diary`) | Seasons, Expense Entries & Printable Report | **Real** (local-first IndexedDB `Dexie`: `db.seasons`, `db.expenses`) | On-device IndexedDB (`Dexie`) | Real (stays local-first) |
+| **Advice** (`/advice`) | Sell vs Store Decision, Forecast & Backtest | **Mock** (`getLatestPrice` & `getHistory` synthetic series in `demo`) | Agmarknet (`/api/prices`) + `msp.json` + local/stored price history | Needs `<14` days history MSP-only fallback + real wiring |
+| **Planner** (`/planner`) | Price Risk, Weather Risk, Qualitative Rule Categories & AI Explain | **Mock / Rule tables** (synthetic history for price risk; static matrix for weather; rule tables for pest/input/market; Gemini/Basic summary) | Mandi price history (14+ days), Open-Meteo (`/api/weather`), `Dexie` inputs, Gemini (`/api/planner/explain`) | Needs real Open-Meteo weather risk, 14+ day price volatility gate, and "General guidance" labels |
+| **Disease** (`/disease`) | Leaf Photo Inspection | **Mock fallback** (demo diagnosis when `GEMINI_API_KEY` is missing; calls Gemini Vision inline when configured) | Google Gemini Vision (`/api/disease`) | Ready (awaiting `GEMINI_API_KEY` + `GEMINI_MODEL` in `.env.local`) |
+| **Warehouse** (`/warehouse`) | Storage Directory & Enquiry Form | **Mock fallback + Local Dexie** (`wdra-loader.ts` falls back to `DEMO_WAREHOUSES` when CSV missing; enquiries write to `Dexie` only) | Official WDRA CSV (`WDRA_CSV_PATH`) + Supabase `public.warehouse_enquiries` | Needs honest empty state when CSV absent + Supabase enquiry insert |
+| **Weather** (`/weather`) | Current Conditions, Hourly Rain & 7-Day Forecast | **Real** (`GET /api/weather?lat=...&lng=...` -> Open-Meteo + `Dexie` cache) | Open-Meteo (`api.open-meteo.com`) | Real |
+| **Chat** (`/chat`) | Assistant Replies & Tool Cards | **Basic / Demo tools** (server Gemini + `fetchAgmarknetLive` when configured) | Gemini (`/api/chat`) + `/api/prices` + `msp.json` | Untouched in this task |

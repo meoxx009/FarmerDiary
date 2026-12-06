@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 260" role="img" aria-label="FarmerDiary workflow banner: Mandi prices, Net Profit comparison, Season Diary, and AI decision assistant">
+  <defs>
+    <linearGradient id="ivoryGlass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAF8F3" />
+      <stop offset="100%" stop-color="#DCE9F4" stop-opacity="0.55" />
+    </linearGradient>
+    <style>
+      .bg { fill: url(#ivoryGlass); stroke: rgba(8,9,11,0.12); stroke-width: 1.5; }
+      .card { fill: #FFFFFF; stroke: rgba(8,9,11,0.14); stroke-width: 1.25; }
+      .pill { fill: #DCE9F4; stroke: rgba(8,9,11,0.14); stroke-width: 1; }
+      .lime { fill: #CDF22B; stroke: #08090B; stroke-width: 1.2; }
+      .ink { fill: #08090B; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .muted { fill: #525760; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+      .flow-line { stroke: #08090B; stroke-opacity: 0.28; stroke-width: 2; stroke-dasharray: 6 6; fill: none; }
+      @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+      @keyframes dashMove { to { stroke-dashoffset: -24; } }
+      .anim-dot { animation: pulseDot 2.2s ease-in-out infinite; }
+      .anim-dash { animation: dashMove 1.6s linear infinite; }
+    </style>
+  </defs>
+
+  <rect x="2" y="2" width="1116" height="256" rx="24" class="bg" />
+
+  <!-- Header row -->
+  <circle cx="42" cy="40" r="7" class="lime anim-dot" />
+  <text x="58" y="45" font-size="14" font-weight="800" letter-spacing="1.2" class="ink">FARMERDIARY · किसान का खाता</text>
+
+  <rect x="820" y="24" width="268" height="28" rx="14" class="pill" />
+  <text x="836" y="42" font-size="11.5" font-weight="600" class="ink">Hindi-first · English · Local-First Dexie</text>
+
+  <!-- Step Cards -->
+  <g transform="translate(32, 78)">
+    <rect x="0" y="0" width="232" height="148" rx="18" class="card" />
+    <rect x="16" y="16" width="84" height="22" rx="11" class="pill" />
+    <text x="27" y="31" font-size="10.5" font-weight="700" class="ink">1 · PRICES</text>
+    <text x="16" y="66" font-size="16" font-weight="800" class="ink">Latest Daily Rates</text>
+    <text x="16" y="90" font-size="12" class="muted">Agmarknet daily mandi feed,</text>
+    <text x="16" y="108" font-size="12" class="muted">MSP reference &amp; 6M history</text>
+    <circle cx="24" cy="130" r="4" class="lime" />
+    <text x="34" y="134" font-size="11" font-weight="600" class="ink">Source + Timestamp inline</text>
+  </g>
+
+  <path d="M 272 152 L 302 152" class="flow-line anim-dash" />
+
+  <g transform="translate(306, 78)">
+    <rect x="0" y="0" width="232" height="148" rx="18" class="card" />
+    <rect x="16" y="16" width="82" height="22" rx="11" class="pill" />
+    <text x="27" y="31" font-size="10.5" font-weight="700" class="ink">2 · PROFIT</text>
+    <text x="16" y="66" font-size="16" font-weight="800" class="ink">Receipt Net Engine</text>
+    <text x="16" y="90" font-size="12" class="muted">City A vs City B comparison,</text>
+    <text x="16" y="108" font-size="12" class="muted">manual transport &amp; Diary costs</text>
+    <circle cx="24" cy="130" r="4" class="lime" />
+    <text x="34" y="134" font-size="11" font-weight="600" class="ink">Exact INR &amp; % receipt math</text>
+  </g>
+
+  <path d="M 546 152 L 576 152" class="flow-line anim-dash" />
+
+  <g transform="translate(580, 78)">
+    <rect x="0" y="0" width="232" height="148" rx="18" class="card" />
+    <rect x="16" y="16" width="88" height="22" rx="11" class="pill" />
+    <text x="27" y="31" font-size="10.5" font-weight="700" class="ink">3 · PLANNER</text>
+    <text x="16" y="66" font-size="16" font-weight="800" class="ink">Season &amp; Sell View</text>
+    <text x="16" y="90" font-size="12" class="muted">Sell vs Store decision range,</text>
+    <text x="16" y="108" font-size="12" class="muted">5-factor risk score &amp; weather</text>
+    <circle cx="24" cy="130" r="4" class="lime" />
+    <text x="34" y="134" font-size="11" font-weight="600" class="ink">Range + Confidence + Reason</text>
+  </g>
+
+  <path d="M 820 152 L 850 152" class="flow-line anim-dash" />
+
+  <g transform="translate(854, 78)">
+    <rect x="0" y="0" width="234" height="148" rx="18" class="card" />
+    <rect x="16" y="16" width="102" height="22" rx="11" class="pill" />
+    <text x="27" y="31" font-size="10.5" font-weight="700" class="ink">4 · ASSISTANT</text>
+    <text x="16" y="66" font-size="16" font-weight="800" class="ink">Grounded AI &amp; KVK</text>
+    <text x="16" y="90" font-size="12" class="muted">Tool-grounded Gemini chat,</text>
+    <text x="16" y="108" font-size="12" class="muted">leaf photo check (no doses)</text>
+    <circle cx="24" cy="130" r="4" class="lime" />
+    <text x="34" y="134" font-size="11" font-weight="600" class="ink">Mandatory safety disclaimer</text>
+  </g>
+</svg>
