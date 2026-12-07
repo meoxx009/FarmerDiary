@@ -188,7 +188,7 @@ export function SearchCombobox<TMeta = unknown>({
     [chipFilteredItems, debouncedQuery]
   );
 
-  const shouldVirtualize = virtualized ?? rankedItems.length > 50;
+  const shouldVirtualize = virtualized ?? rankedItems.length > 100;
 
   const flatRows = React.useMemo<ReadonlyArray<FlatRow<TMeta>>>(() => {
     const rows: FlatRow<TMeta>[] = [];
@@ -287,14 +287,30 @@ export function SearchCombobox<TMeta = unknown>({
     handleOpenChange(false);
   };
 
-  const scrollParentRef = React.useRef<HTMLDivElement | null>(null);
+  const [scrollEl, setScrollEl] = React.useState<HTMLDivElement | null>(null);
   // eslint-disable-next-line react-hooks/incompatible-library
   const rowVirtualizer = useVirtualizer({
-    count: shouldVirtualize ? flatRows.length : 0,
-    getScrollElement: () => scrollParentRef.current,
-    estimateSize: (index) => (flatRows[index]?.type === "header" ? 30 : 48),
+    count: shouldVirtualize && open && scrollEl ? flatRows.length : 0,
+    getScrollElement: () => scrollEl,
+    estimateSize: (index) =>
+      flatRows[index]?.type === "header" ? 30 : renderItem ? 72 : 52,
     overscan: 8,
   });
+
+  React.useLayoutEffect(() => {
+    if (open && scrollEl && shouldVirtualize) {
+      rowVirtualizer.measure();
+    }
+  }, [open, scrollEl, shouldVirtualize, flatRows.length, rowVirtualizer]);
+
+  React.useEffect(() => {
+    if (scrollEl) {
+      scrollEl.scrollTop = 0;
+    }
+  }, [scrollEl, activeCategoryChip, debouncedQuery]);
+
+  const virtualItems = shouldVirtualize ? rowVirtualizer.getVirtualItems() : [];
+  const useVirtualizedDom = shouldVirtualize && virtualItems.length > 0;
 
   const renderRowNode = (row: FlatRow<TMeta>) => {
     if (row.type === "header") {
@@ -385,7 +401,7 @@ export function SearchCombobox<TMeta = unknown>({
         </div>
 
         {categoryChips && categoryChips.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-2 flex max-h-[120px] flex-wrap gap-1.5 overflow-y-auto">
             {categoryChips.map((chip) => {
               const active = activeCategoryChip === chip.id;
               return (
@@ -394,7 +410,7 @@ export function SearchCombobox<TMeta = unknown>({
                   type="button"
                   onClick={() => setActiveCategoryChip(chip.id)}
                   className={cn(
-                    "min-h-[34px] cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
+                    "min-h-[30px] cursor-pointer rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink",
                     active
                       ? "border-ink/25 bg-blue text-ink"
                       : "border-ink/12 bg-white text-ink-muted hover:bg-blue-soft/60 hover:text-ink"
@@ -410,10 +426,10 @@ export function SearchCombobox<TMeta = unknown>({
 
       {/* Scrollable / Virtualized Results */}
       <Command.List
-        ref={scrollParentRef}
+        ref={setScrollEl}
         className={cn(
-          "flex-1 overflow-y-auto p-2",
-          !isMobile && "max-h-[min(60vh,340px)]"
+          "min-h-[180px] flex-1 overflow-y-auto overscroll-contain p-2",
+          !isMobile && "max-h-[min(45vh,300px)]"
         )}
       >
         {loading ? (
@@ -425,7 +441,7 @@ export function SearchCombobox<TMeta = unknown>({
           <div className="py-8 text-center text-sm font-medium text-ink-muted">
             {emptyText}
           </div>
-        ) : shouldVirtualize ? (
+        ) : useVirtualizedDom ? (
           <div
             style={{
               height: `${rowVirtualizer.getTotalSize()}px`,
@@ -433,12 +449,14 @@ export function SearchCombobox<TMeta = unknown>({
               position: "relative",
             }}
           >
-            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+            {virtualItems.map((virtualRow) => {
               const row = flatRows[virtualRow.index];
               if (!row) return null;
               return (
                 <div
                   key={row.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
                   style={{
                     position: "absolute",
                     top: 0,
@@ -543,7 +561,7 @@ export function SearchCombobox<TMeta = unknown>({
           sideOffset={6}
           collisionPadding={12}
           align="start"
-          className="glass-popover z-[var(--z-popover)] flex max-h-[min(60vh,420px)] w-[max(var(--radix-popover-trigger-width),360px)] max-w-[min(92vw,460px)] flex-col overflow-hidden rounded-[24px] text-ink focus:outline-none"
+          className="glass-popover z-[var(--z-popover)] flex max-h-[min(75vh,500px)] w-[max(var(--radix-popover-trigger-width),360px)] max-w-[min(92vw,460px)] flex-col overflow-hidden rounded-[24px] text-ink focus:outline-none"
         >
           {commandBody}
         </Popover.Content>
