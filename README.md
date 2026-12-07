@@ -12,6 +12,12 @@
 </p>
 
 <p align="center">
+  <a href="https://farmer-diary-lmav.vercel.app">
+    <img src="https://img.shields.io/badge/Open_the_app-FarmerDiary-166534?style=for-the-badge" alt="Open the app" />
+  </a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick start</a> ·
   <a href="#features">Features</a> ·
   <a href="#architecture">Architecture</a> ·

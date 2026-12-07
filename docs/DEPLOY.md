@@ -1,5 +1,7 @@
 # Deploying FarmerDiary on Vercel
 
+- **Production URL:** https://farmer-diary-lmav.vercel.app
+
 ## 1. Import the Repository
 
 1. Open the Vercel Dashboard → **Add New → Project** and import **`meoxx009/FarmerDiary`**.
