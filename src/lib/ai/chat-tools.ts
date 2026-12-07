@@ -22,7 +22,6 @@ import {
   breakdown,
   calculateProfitBreakdown,
   compare as compareProfitBreakdowns,
-  deriveWeatherAdvice,
   evaluateDecision,
   forecastSeries,
   netPerQuintal,
@@ -31,18 +30,30 @@ import {
 import { evaluateSeasonPlan } from "@/lib/engine/planner";
 import { PLANNER_CONFIG } from "@/lib/engine/planner/planner.config";
 import { getYieldReference } from "@/lib/engine/planner/prefill";
+import enDict from "@/i18n/en.json";
+import hiDict from "@/i18n/hi.json";
 import {
   buildOpenMeteoForecastUrl,
   normalizeOpenMeteoResponse,
   toWeatherForecastForAdvice,
+  type NormalizedWeatherPayload,
   type OpenMeteoForecastRaw,
+  type WmoConditionKey,
 } from "@/lib/open-meteo";
+import {
+  buildWeatherAdvice,
+  resolveI18nTemplate,
+  type FarmAdviceCard,
+  type FarmAdviceStage,
+  type FarmAdviceTopic,
+} from "@/lib/weather/advice";
 import { getNextSeason, getSeasonFor, getToday } from "@/lib/season";
 import type {
   ConfidenceLevel,
   DataMode,
   DecisionOutcome,
   PriceRecord,
+  WeatherDay,
   PriceSeries,
   SeasonType,
   WeatherForecast,
@@ -443,6 +454,216 @@ export async function toolCalcNetProfit(
   };
 }
 
+export interface FormattedFarmAdviceItem {
+  id: string;
+  category: FarmAdviceTopic;
+  verdict: string;
+  priority: 1 | 2 | 3;
+  isWarning: boolean;
+  title: string;
+  reason: string;
+  bestWindow?: FarmAdviceCard["bestWindow"];
+  cropNote?: string;
+  actionHref?: string;
+  params: Record<string, string | number>;
+}
+
+export interface ToolFarmAdviceResult {
+  status: "OK" | "NO_DATA" | "NEEDS_LOCATION";
+  location: string;
+  cards: ReadonlyArray<FormattedFarmAdviceItem>;
+  updatedAt: string | null;
+  source: "Open-Meteo";
+  weatherCard: ChatToolWeatherCard | null;
+}
+
+function dayConditionToWmoKey(cond: WeatherDay["condition"]): WmoConditionKey {
+  if (cond === "rain") return "rain";
+  if (cond === "partly_cloudy") return "partly_cloudy";
+  if (cond === "wind") return "partly_cloudy";
+  return "clear";
+}
+
+function normalizedFromDemoForecast(
+  forecast: WeatherForecast
+): NormalizedWeatherPayload {
+  return {
+    source: "Open-Meteo",
+    fetchedAt: forecast.fetchedAt,
+    timezone: "Asia/Kolkata",
+    current: {
+      temperature: forecast.days[0]?.tempMaxC ?? null,
+      feelsLike: forecast.days[0]?.tempMaxC ?? null,
+      humidity: forecast.days[0]?.humidityPct ?? null,
+      windKmph: forecast.days[0]?.windKmh ?? null,
+      gustKmph: null,
+      rainMm: forecast.days[0]?.rainMm ?? null,
+      weatherCode: null,
+      conditionKey: dayConditionToWmoKey(forecast.days[0]?.condition ?? "clear"),
+      isDay: true,
+    },
+    today: {
+      max: forecast.days[0]?.tempMaxC ?? null,
+      min: forecast.days[0]?.tempMinC ?? null,
+      rainProbability: forecast.days[0]?.rainProbPct ?? null,
+      windMaxKmh: forecast.days[0]?.windKmh ?? null,
+      windGustsMaxKmh: null,
+      et0Mm: null,
+      sunrise: null,
+      sunset: null,
+    },
+    daily: forecast.days.map((d) => ({
+      date: d.date,
+      min: d.tempMinC,
+      max: d.tempMaxC,
+      weatherCode: null,
+      conditionKey: dayConditionToWmoKey(d.condition),
+      rainProbability: d.rainProbPct,
+      rainMm: d.rainMm,
+      windMaxKmh: d.windKmh,
+      windGustsMaxKmh: null,
+      et0Mm: null,
+      sunrise: null,
+      sunset: null,
+    })),
+    hourlyRain: forecast.hourlyRain ? [...forecast.hourlyRain] : undefined,
+  };
+}
+
+async function fetchLiveNormalizedOpenMeteo(
+  lat: number,
+  lon: number
+): Promise<NormalizedWeatherPayload | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(buildOpenMeteoForecastUrl(lat, lon), {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const raw = (await res.json()) as OpenMeteoForecastRaw;
+    return normalizeOpenMeteoResponse(raw);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function toolGetFarmAdvice(params: {
+  topic?: FarmAdviceTopic | "overview";
+  crop?: string | null;
+  state: string;
+  district: string;
+  mode: DataMode;
+  locale: "hi" | "en";
+  season?: SeasonType;
+  stage?: FarmAdviceStage | null;
+  geoLocation?: { latitude: number; longitude: number };
+}): Promise<ToolFarmAdviceResult> {
+  if (!params.state && !params.district && !params.geoLocation) {
+    return {
+      status: "NEEDS_LOCATION",
+      location: "",
+      cards: [],
+      updatedAt: null,
+      source: "Open-Meteo",
+      weatherCard: null,
+    };
+  }
+  const coords = params.geoLocation
+    ? { lat: params.geoLocation.latitude, lon: params.geoLocation.longitude }
+    : getDistrictCoordinates(params.state, params.district);
+
+  let normalized: NormalizedWeatherPayload | null = null;
+  if (params.mode === "live" || params.mode === "demo") {
+    normalized = await fetchLiveNormalizedOpenMeteo(coords.lat, coords.lon);
+  }
+  let demoFlag = false;
+  if (!normalized && params.mode === "demo") {
+    const demoForecast = await getForecast(coords.lat, coords.lon, "demo");
+    if (demoForecast) {
+      normalized = normalizedFromDemoForecast(demoForecast);
+      demoFlag = true;
+    }
+  }
+  if (!normalized || normalized.daily.length === 0) {
+    return {
+      status: "NO_DATA",
+      location: params.district || params.state || "GPS location",
+      cards: [],
+      updatedAt: null,
+      source: "Open-Meteo",
+      weatherCard: null,
+    };
+  }
+
+  const activeSeason = params.season ?? getSeasonFor(getToday()).id;
+  const rawCards = buildWeatherAdvice({
+    forecast: normalized,
+    crop: params.crop ?? null,
+    stage: params.stage ?? null,
+    season: activeSeason,
+  });
+
+  const dict = (params.locale === "hi" ? hiDict : enDict) as unknown as Record<
+    string,
+    unknown
+  >;
+  const topic = params.topic ?? "overview";
+  const selected =
+    topic === "overview"
+      ? rawCards.slice(0, 4)
+      : rawCards.filter((c: FarmAdviceCard) => c.category === topic);
+  const finalCards = selected.length > 0 ? selected : rawCards.slice(0, 2);
+
+  const formattedCards: FormattedFarmAdviceItem[] = finalCards.map((c: FarmAdviceCard) => ({
+    id: c.id,
+    category: c.category,
+    verdict: c.verdict,
+    priority: c.priority,
+    isWarning: c.isWarning,
+    title: resolveI18nTemplate(dict, c.titleKey, c.params),
+    reason: resolveI18nTemplate(dict, c.reasonKey, c.params),
+    bestWindow: c.bestWindow,
+    cropNote: c.cropNote
+      ? params.locale === "hi"
+        ? c.cropNote.hi
+        : c.cropNote.en
+      : undefined,
+    actionHref: c.actionHref,
+    params: c.params,
+  }));
+
+  const todayDay = normalized.daily[0];
+  const topFormatted = formattedCards[0];
+  const weatherCard: ChatToolWeatherCard = {
+    kind: "weather",
+    locationLabel: params.district || params.state || "GPS location",
+    tempMinC: Math.round(todayDay.min ?? 0),
+    tempMaxC: Math.round(todayDay.max ?? 0),
+    rainProbPct: Math.round(todayDay.rainProbability ?? 0),
+    windKmh: Math.round(
+      todayDay.windMaxKmh ?? normalized.current.windKmph ?? 0
+    ),
+    adviceTitle: topFormatted?.title ?? "",
+    adviceSource: "Open-Meteo forecast · rules v1",
+    source: "Open-Meteo",
+    fetchedAt: normalized.fetchedAt,
+    demo: demoFlag,
+  };
+
+  return {
+    status: "OK",
+    location: weatherCard.locationLabel,
+    cards: formattedCards,
+    updatedAt: normalized.fetchedAt,
+    source: "Open-Meteo",
+    weatherCard,
+  };
+}
+
 export async function toolGetWeather(
   state: string,
   district: string,
@@ -459,41 +680,53 @@ export async function toolGetWeather(
   const coords = geoLocation
     ? { lat: geoLocation.latitude, lon: geoLocation.longitude }
     : getDistrictCoordinates(state, district);
-  let forecast: WeatherForecast | null = null;
+  let normalized: NormalizedWeatherPayload | null = null;
   if (mode === "live" || mode === "demo") {
-    forecast = await fetchLiveOpenMeteoForecast(coords.lat, coords.lon);
+    normalized = await fetchLiveNormalizedOpenMeteo(coords.lat, coords.lon);
   }
-  if (!forecast && mode === "demo") {
-    forecast = await getForecast(coords.lat, coords.lon, "demo");
+  let demoFlag = false;
+  let sourceLabel = "Open-Meteo";
+  if (!normalized && mode === "demo") {
+    const demoForecast = await getForecast(coords.lat, coords.lon, "demo");
+    if (demoForecast) {
+      normalized = normalizedFromDemoForecast(demoForecast);
+      demoFlag = true;
+      sourceLabel = demoForecast.source;
+    }
   }
-  if (!forecast || forecast.days.length === 0) return null;
+  if (!normalized || normalized.daily.length === 0) return null;
 
   const activeSeason = season ?? getSeasonFor(getToday()).id;
-  const clampedIdx = Math.min(Math.max(0, dayIndex), forecast.days.length - 1);
-  const targetDay = forecast.days[clampedIdx] ?? forecast.days[0];
-  const advice = deriveWeatherAdvice({
-    crop,
+  const clampedIdx = Math.min(Math.max(0, dayIndex), normalized.daily.length - 1);
+  const targetDay = normalized.daily[clampedIdx] ?? normalized.daily[0];
+  const advice = buildWeatherAdvice({
+    forecast: normalized,
+    crop: crop || null,
     season: activeSeason,
-    forecast,
   });
   const topAdvice = advice[0];
+  const dict = (locale === "hi" ? hiDict : enDict) as unknown as Record<
+    string,
+    unknown
+  >;
 
   return {
     kind: "weather",
     locationLabel: district || state || "GPS location",
-    tempMinC: targetDay.tempMinC,
-    tempMaxC: targetDay.tempMaxC,
-    rainProbPct: targetDay.rainProbPct,
-    windKmh: targetDay.windKmh,
+    tempMinC: Math.round(targetDay.min ?? 0),
+    tempMaxC: Math.round(targetDay.max ?? 0),
+    rainProbPct: Math.round(targetDay.rainProbability ?? 0),
+    windKmh: Math.round(
+      targetDay.windMaxKmh ??
+        (clampedIdx === 0 ? normalized.current.windKmph ?? 0 : 0)
+    ),
     adviceTitle: topAdvice
-      ? locale === "hi"
-        ? topAdvice.titleHi
-        : topAdvice.titleEn
+      ? resolveI18nTemplate(dict, topAdvice.titleKey, topAdvice.params)
       : "",
-    adviceSource: topAdvice?.source ?? "General guidance",
-    source: forecast.source,
-    fetchedAt: forecast.fetchedAt,
-    demo: forecast.demo,
+    adviceSource: "Open-Meteo forecast · rules v1",
+    source: sourceLabel,
+    fetchedAt: normalized.fetchedAt,
+    demo: demoFlag,
   };
 }
 
@@ -595,6 +828,48 @@ export const CHAT_GEMINI_TOOL_DECLARATIONS = [
           description: "Optional district/city fallback when lat/lng not provided.",
         },
       },
+    },
+  },
+  {
+    name: "getFarmAdvice",
+    description:
+      "Get deterministic forecast-based farming advice cards from Open-Meteo weather (spray window, fertilizer timing, irrigation, sowing, harvest/drying, frost, heat, wind/storm, disease pressure, storage/transport, or overview). Returns {status, cards, updatedAt, source}.",
+    parameters: {
+      type: "object" as const,
+      properties: {
+        topic: {
+          type: "string",
+          enum: [
+            "spray",
+            "fertilizer",
+            "irrigation",
+            "sowing",
+            "field_work",
+            "harvest",
+            "frost",
+            "heat",
+            "wind",
+            "disease",
+            "storage",
+            "overview",
+          ],
+          description: "Farming topic to evaluate against the forecast.",
+        },
+        crop: {
+          type: "string",
+          description: "Optional crop name or ID.",
+        },
+        location: {
+          type: "string",
+          description: "Optional district, city, or state name.",
+        },
+        stage: {
+          type: "string",
+          enum: ["sowing", "vegetative", "flowering", "grain-fill", "harvest"],
+          description: "Optional crop growth stage.",
+        },
+      },
+      required: ["topic"],
     },
   },
   {
@@ -1234,15 +1509,22 @@ async function executeChatFunctionCallInner(
       const lat = hasExplicitCoords ? rawLat : fallbackCoords.lat;
       const lon = hasExplicitCoords ? rawLng : fallbackCoords.lon;
 
-      let forecast: WeatherForecast | null = null;
+      let normalized: NormalizedWeatherPayload | null = null;
       if (isRealPricesEnabled(input.context.demoMode) || input.context.demoMode) {
-        forecast = await fetchLiveOpenMeteoForecast(lat, lon);
+        normalized = await fetchLiveNormalizedOpenMeteo(lat, lon);
       }
-      if (!forecast && input.context.demoMode) {
-        forecast = await getForecast(lat, lon, "demo");
+      let demoFlag = false;
+      let sourceLabel = "Open-Meteo";
+      if (!normalized && input.context.demoMode) {
+        const demoForecast = await getForecast(lat, lon, "demo");
+        if (demoForecast) {
+          normalized = normalizedFromDemoForecast(demoForecast);
+          demoFlag = true;
+          sourceLabel = demoForecast.source;
+        }
       }
 
-      if (!forecast || forecast.days.length === 0) {
+      if (!normalized || normalized.daily.length === 0) {
         return {
           toolName: name,
           response: { code: "NO_DATA", message: "Abhi data nahi mila" },
@@ -1253,30 +1535,34 @@ async function executeChatFunctionCallInner(
 
       const activeToday = input.context.today ?? getToday();
       const activeSeason = input.context.season ?? getSeasonFor(activeToday).id;
-      const todayDay = forecast.days[0];
-      const advice = deriveWeatherAdvice({
-        crop: input.context.crop || "wheat",
+      const todayDay = normalized.daily[0];
+      const advice = buildWeatherAdvice({
+        forecast: normalized,
+        crop: input.context.crop || null,
         season: activeSeason,
-        forecast,
       });
       const topAdvice = advice[0];
+      const dict = (input.locale === "hi" ? hiDict : enDict) as unknown as Record<
+        string,
+        unknown
+      >;
 
       const card: ChatToolWeatherCard = {
         kind: "weather",
         locationLabel: loc.districtCode || loc.stateCode || "GPS location",
-        tempMinC: todayDay.tempMinC,
-        tempMaxC: todayDay.tempMaxC,
-        rainProbPct: todayDay.rainProbPct,
-        windKmh: todayDay.windKmh,
+        tempMinC: Math.round(todayDay.min ?? 0),
+        tempMaxC: Math.round(todayDay.max ?? 0),
+        rainProbPct: Math.round(todayDay.rainProbability ?? 0),
+        windKmh: Math.round(
+          todayDay.windMaxKmh ?? normalized.current.windKmph ?? 0
+        ),
         adviceTitle: topAdvice
-          ? input.locale === "hi"
-            ? topAdvice.titleHi
-            : topAdvice.titleEn
+          ? resolveI18nTemplate(dict, topAdvice.titleKey, topAdvice.params)
           : "",
-        adviceSource: topAdvice?.source ?? "General guidance",
-        source: forecast.source,
-        fetchedAt: forecast.fetchedAt,
-        demo: forecast.demo,
+        adviceSource: "Open-Meteo forecast · rules v1",
+        source: sourceLabel,
+        fetchedAt: normalized.fetchedAt,
+        demo: demoFlag,
       };
 
       return {
@@ -1284,16 +1570,140 @@ async function executeChatFunctionCallInner(
         response: {
           location: card.locationLabel,
           today: todayDay,
-          next3Days: forecast.days.slice(0, 3),
+          next3Days: normalized.daily.slice(0, 3),
           adviceTitle: card.adviceTitle,
           adviceSource: card.adviceSource,
-          source: forecast.source,
-          fetchedAt: forecast.fetchedAt,
-          demo: forecast.demo,
+          source: sourceLabel,
+          fetchedAt: normalized.fetchedAt,
+          demo: demoFlag,
         },
         cards: [card],
-        source: forecast.source,
-        fetchedAt: forecast.fetchedAt,
+        source: sourceLabel,
+        fetchedAt: normalized.fetchedAt,
+        includeAdviceDisclaimer: true,
+      };
+    }
+
+    case "getFarmAdvice": {
+      const VALID_TOPICS = new Set<string>([
+        "spray",
+        "fertilizer",
+        "irrigation",
+        "sowing",
+        "field_work",
+        "harvest",
+        "frost",
+        "heat",
+        "wind",
+        "disease",
+        "storage",
+        "overview",
+      ]);
+      const rawTopic = sanitizeShortString(rawArgs.topic, 32).toLowerCase();
+      const topic = (
+        VALID_TOPICS.has(rawTopic) ? rawTopic : "overview"
+      ) as FarmAdviceTopic | "overview";
+
+      const rawCropMeta = rawArgs.crop ? validateAllowedCrop(rawArgs.crop) : null;
+      const rawLocation = sanitizeShortString(rawArgs.location, 64);
+      const rawState = sanitizeShortString(rawArgs.state, 40);
+      const rawDistrict = sanitizeShortString(rawArgs.district || rawLocation, 64);
+      const loc = resolveStateDistrictFilter(
+        rawState,
+        rawDistrict,
+        input.context.state,
+        input.context.district
+      );
+
+      if (!input.context.geoLocation && !loc.stateCode && !loc.districtCode) {
+        return {
+          toolName: name,
+          response: {
+            status: "NEEDS_LOCATION",
+            code: "MISSING_LOCATION",
+            cards: [],
+            updatedAt: null,
+            source: "Open-Meteo",
+            message: "Please set your state and district first.",
+          },
+          cards: [],
+          includeAdviceDisclaimer: false,
+        };
+      }
+
+      const VALID_STAGES = new Set<string>([
+        "sowing",
+        "vegetative",
+        "flowering",
+        "grain-fill",
+        "harvest",
+      ]);
+      const rawStage = sanitizeShortString(rawArgs.stage, 24).toLowerCase();
+      const stage = VALID_STAGES.has(rawStage)
+        ? (rawStage as FarmAdviceStage)
+        : null;
+
+      const activeToday = input.context.today ?? getToday();
+      const activeSeason = input.context.season ?? getSeasonFor(activeToday).id;
+      const adviceMode: DataMode = isRealPricesEnabled(input.context.demoMode)
+        ? "live"
+        : "demo";
+
+      const result = await toolGetFarmAdvice({
+        topic,
+        crop: rawCropMeta?.id ?? (input.context.crop || null),
+        state: loc.stateCode,
+        district: loc.districtCode,
+        mode: adviceMode,
+        locale: input.locale,
+        season: activeSeason,
+        stage,
+        geoLocation: input.context.geoLocation,
+      });
+
+      if (result.status === "NEEDS_LOCATION") {
+        return {
+          toolName: name,
+          response: {
+            status: "NEEDS_LOCATION",
+            code: "MISSING_LOCATION",
+            cards: [],
+            updatedAt: null,
+            source: "Open-Meteo",
+          },
+          cards: [],
+          includeAdviceDisclaimer: false,
+        };
+      }
+
+      if (result.status === "NO_DATA" || result.cards.length === 0) {
+        return {
+          toolName: name,
+          response: {
+            status: "NO_DATA",
+            code: "NO_DATA",
+            cards: [],
+            updatedAt: null,
+            source: "Open-Meteo",
+            message: "Abhi data nahi mila",
+          },
+          cards: [],
+          includeAdviceDisclaimer: false,
+        };
+      }
+
+      return {
+        toolName: name,
+        response: {
+          status: result.status,
+          location: result.location,
+          cards: result.cards,
+          updatedAt: result.updatedAt,
+          source: result.source,
+        },
+        cards: result.weatherCard ? [result.weatherCard] : [],
+        source: result.source,
+        fetchedAt: result.updatedAt ?? undefined,
         includeAdviceDisclaimer: true,
       };
     }

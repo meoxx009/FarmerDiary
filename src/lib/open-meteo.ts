@@ -16,16 +16,21 @@ export interface NormalizedWeatherCurrent {
   feelsLike: number | null;
   humidity: number | null;
   windKmph: number | null;
+  gustKmph?: number | null;
   rainMm: number | null;
   weatherCode: number | null;
   conditionKey: WmoConditionKey;
   isDay: boolean | null;
+  observedAt?: string | null;
 }
 
 export interface NormalizedWeatherToday {
   max: number | null;
   min: number | null;
   rainProbability: number | null;
+  windMaxKmh?: number | null;
+  windGustsMaxKmh?: number | null;
+  et0Mm?: number | null;
   sunrise: string | null;
   sunset: string | null;
 }
@@ -38,6 +43,23 @@ export interface NormalizedWeatherDay {
   conditionKey: WmoConditionKey;
   rainProbability: number | null;
   rainMm: number | null;
+  windMaxKmh?: number | null;
+  windGustsMaxKmh?: number | null;
+  et0Mm?: number | null;
+  sunrise?: string | null;
+  sunset?: string | null;
+}
+
+export interface NormalizedWeatherHourlyPoint {
+  time: string;
+  tempC: number | null;
+  humidityPct: number | null;
+  rainProbPct: number | null;
+  rainMm: number | null;
+  windKmh: number | null;
+  gustKmh: number | null;
+  weatherCode: number | null;
+  soilMoisture0To1cm: number | null;
 }
 
 export interface NormalizedWeatherPayload {
@@ -47,11 +69,13 @@ export interface NormalizedWeatherPayload {
   current: NormalizedWeatherCurrent;
   today: NormalizedWeatherToday;
   daily: NormalizedWeatherDay[];
+  hourly?: NormalizedWeatherHourlyPoint[];
   hourlyRain?: WeatherHourlyRain[];
 }
 
 export interface OpenMeteoForecastRaw {
   current?: {
+    time?: string;
     temperature_2m?: number;
     relative_humidity_2m?: number;
     apparent_temperature?: number;
@@ -61,14 +85,18 @@ export interface OpenMeteoForecastRaw {
     weather_code?: number;
     cloud_cover?: number;
     wind_speed_10m?: number;
+    wind_gusts_10m?: number;
   };
   hourly?: {
     time?: string[];
     temperature_2m?: number[];
+    relative_humidity_2m?: number[];
     precipitation_probability?: number[];
     precipitation?: number[];
     weather_code?: number[];
     wind_speed_10m?: number[];
+    wind_gusts_10m?: number[];
+    soil_moisture_0_to_1cm?: (number | null)[];
   };
   daily?: {
     time?: string[];
@@ -79,6 +107,9 @@ export interface OpenMeteoForecastRaw {
     sunset?: string[];
     precipitation_sum?: number[];
     precipitation_probability_max?: number[];
+    wind_speed_10m_max?: number[];
+    wind_gusts_10m_max?: number[];
+    et0_fao_evapotranspiration?: number[];
   };
 }
 
@@ -110,15 +141,15 @@ export function buildOpenMeteoForecastUrl(lat: number, lng: number): string {
   url.searchParams.set("longitude", String(lng));
   url.searchParams.set(
     "current",
-    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,weather_code,cloud_cover,wind_speed_10m"
+    "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m"
   );
   url.searchParams.set(
     "hourly",
-    "temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m"
+    "temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,wind_speed_10m,wind_gusts_10m,weather_code,soil_moisture_0_to_1cm"
   );
   url.searchParams.set(
     "daily",
-    "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,precipitation_sum,precipitation_probability_max"
+    "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,et0_fao_evapotranspiration,sunrise,sunset"
   );
   url.searchParams.set("timezone", "Asia/Kolkata");
   url.searchParams.set("forecast_days", "7");
@@ -144,11 +175,13 @@ export function normalizeOpenMeteoResponse(
     feelsLike: roundOrNull(raw.current?.apparent_temperature, 1),
     humidity: roundOrNull(raw.current?.relative_humidity_2m),
     windKmph: roundOrNull(raw.current?.wind_speed_10m, 1),
+    gustKmph: roundOrNull(raw.current?.wind_gusts_10m, 1),
     rainMm: currentRainVal,
     weatherCode: currentCode,
     conditionKey: mapWmoCodeToConditionKey(currentCode),
     isDay:
       typeof raw.current?.is_day === "number" ? raw.current.is_day === 1 : null,
+    observedAt: typeof raw.current?.time === "string" ? raw.current.time : null,
   };
 
   const daily: NormalizedWeatherDay[] = times.slice(0, 7).map((date, idx) => {
@@ -161,6 +194,11 @@ export function normalizeOpenMeteoResponse(
       conditionKey: mapWmoCodeToConditionKey(code),
       rainProbability: roundOrNull(raw.daily?.precipitation_probability_max?.[idx]),
       rainMm: roundOrNull(raw.daily?.precipitation_sum?.[idx], 1),
+      windMaxKmh: roundOrNull(raw.daily?.wind_speed_10m_max?.[idx], 1),
+      windGustsMaxKmh: roundOrNull(raw.daily?.wind_gusts_10m_max?.[idx], 1),
+      et0Mm: roundOrNull(raw.daily?.et0_fao_evapotranspiration?.[idx], 2),
+      sunrise: raw.daily?.sunrise?.[idx] ?? null,
+      sunset: raw.daily?.sunset?.[idx] ?? null,
     };
   });
 
@@ -168,11 +206,42 @@ export function normalizeOpenMeteoResponse(
     max: daily[0]?.max ?? null,
     min: daily[0]?.min ?? null,
     rainProbability: daily[0]?.rainProbability ?? null,
+    windMaxKmh: daily[0]?.windMaxKmh ?? null,
+    windGustsMaxKmh: daily[0]?.windGustsMaxKmh ?? null,
+    et0Mm: daily[0]?.et0Mm ?? null,
     sunrise: raw.daily?.sunrise?.[0] ?? null,
     sunset: raw.daily?.sunset?.[0] ?? null,
   };
 
   const hourlyTimes = raw.hourly?.time ?? [];
+  const currentIsoHourPrefix =
+    typeof raw.current?.time === "string" ? raw.current.time.slice(0, 13) : null;
+  let startIdx = 0;
+  if (currentIsoHourPrefix) {
+    const foundIdx = hourlyTimes.findIndex((t) =>
+      t.startsWith(currentIsoHourPrefix)
+    );
+    if (foundIdx >= 0) startIdx = foundIdx;
+  }
+
+  const hourly: NormalizedWeatherHourlyPoint[] = [];
+  const maxEnd = Math.min(startIdx + 72, hourlyTimes.length);
+  for (let i = startIdx; i < maxEnd; i += 1) {
+    const t = hourlyTimes[i];
+    if (!t) continue;
+    hourly.push({
+      time: t,
+      tempC: roundOrNull(raw.hourly?.temperature_2m?.[i], 1),
+      humidityPct: roundOrNull(raw.hourly?.relative_humidity_2m?.[i]),
+      rainProbPct: roundOrNull(raw.hourly?.precipitation_probability?.[i]),
+      rainMm: roundOrNull(raw.hourly?.precipitation?.[i], 1),
+      windKmh: roundOrNull(raw.hourly?.wind_speed_10m?.[i], 1),
+      gustKmh: roundOrNull(raw.hourly?.wind_gusts_10m?.[i], 1),
+      weatherCode: roundOrNull(raw.hourly?.weather_code?.[i]),
+      soilMoisture0To1cm: roundOrNull(raw.hourly?.soil_moisture_0_to_1cm?.[i], 3),
+    });
+  }
+
   const hourlyRain: WeatherHourlyRain[] = [];
   for (let i = 0; i < Math.min(24, hourlyTimes.length); i += 2) {
     const iso = hourlyTimes[i] ?? "";
@@ -196,6 +265,7 @@ export function normalizeOpenMeteoResponse(
     current,
     today,
     daily,
+    hourly,
     hourlyRain,
   };
 }
@@ -205,7 +275,13 @@ export function wmoToDayCondition(
   maxTemp?: number | null,
   windKmph?: number | null
 ): WeatherDay["condition"] {
-  if (key === "rain" || key === "drizzle" || key === "showers" || key === "thunderstorm" || key === "snow") {
+  if (
+    key === "rain" ||
+    key === "drizzle" ||
+    key === "showers" ||
+    key === "thunderstorm" ||
+    key === "snow"
+  ) {
     return "rain";
   }
   if (typeof maxTemp === "number" && maxTemp >= 38) return "heat";
@@ -216,9 +292,21 @@ export function wmoToDayCondition(
   return "clear";
 }
 
+function averageDayHumidity(
+  date: string,
+  hourly: NormalizedWeatherHourlyPoint[] | undefined
+): number | null {
+  if (!hourly || hourly.length === 0) return null;
+  const vals = hourly
+    .filter((h) => h.time.startsWith(date) && typeof h.humidityPct === "number")
+    .map((h) => h.humidityPct as number);
+  if (vals.length === 0) return null;
+  return Math.round(vals.reduce((sum, v) => sum + v, 0) / vals.length);
+}
+
 /**
  * Adapts real normalized Open-Meteo data into the WeatherForecast shape
- * consumed by the existing deterministic deriveWeatherAdvice() engine.
+ * consumed by the deterministic weather advice helpers.
  */
 export function toWeatherForecastForAdvice(
   payload: NormalizedWeatherPayload,
@@ -226,8 +314,11 @@ export function toWeatherForecastForAdvice(
   lon: number
 ): WeatherForecast {
   const days: WeatherDay[] = payload.daily.map((d, idx) => {
-    const humidity = idx === 0 ? payload.current.humidity ?? 0 : 0;
-    const wind = idx === 0 ? payload.current.windKmph ?? 0 : 0;
+    const hourlyHum = averageDayHumidity(d.date, payload.hourly);
+    const humidity =
+      hourlyHum ?? (idx === 0 ? payload.current.humidity ?? 0 : 0);
+    const wind =
+      d.windMaxKmh ?? (idx === 0 ? payload.current.windKmph ?? 0 : 0);
     const maxTemp = d.max ?? 0;
     const minTemp = d.min ?? 0;
     const rainProb = d.rainProbability ?? 0;
@@ -287,26 +378,34 @@ export async function fetchOpenMeteoForecast(
     const raw: unknown = await res.json();
     const candidate = raw as {
       ok?: unknown;
+      status?: unknown;
       source?: unknown;
       fetchedAt?: unknown;
+      data?: unknown;
       timezone?: unknown;
       current?: unknown;
       today?: unknown;
       daily?: unknown;
     };
+    const payload =
+      candidate.data && typeof candidate.data === "object"
+        ? (candidate.data as NormalizedWeatherPayload)
+        : (candidate as unknown as NormalizedWeatherPayload);
     if (
       candidate.ok !== true ||
-      candidate.source !== "Open-Meteo" ||
-      typeof candidate.fetchedAt !== "string" ||
-      typeof candidate.current !== "object" ||
-      candidate.current === null ||
-      typeof candidate.today !== "object" ||
-      candidate.today === null ||
-      !Array.isArray(candidate.daily)
+      candidate.status === "NO_DATA" ||
+      candidate.status === "NEEDS_LOCATION" ||
+      payload.source !== "Open-Meteo" ||
+      typeof payload.fetchedAt !== "string" ||
+      typeof payload.current !== "object" ||
+      payload.current === null ||
+      typeof payload.today !== "object" ||
+      payload.today === null ||
+      !Array.isArray(payload.daily)
     ) {
       return null;
     }
-    return toWeatherForecastForAdvice(candidate as NormalizedWeatherPayload, lat, lon);
+    return toWeatherForecastForAdvice(payload, lat, lon);
   } catch {
     return null;
   }

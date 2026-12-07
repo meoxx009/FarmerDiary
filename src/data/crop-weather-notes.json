@@ -1,0 +1,65 @@
+{
+  "_notice": "Needs KVK review before public claims.",
+  "crops": {
+    "wheat": {
+      "seasons": ["rabi"],
+      "frostSensitiveStages": ["flowering", "grain-fill"],
+      "heatSensitiveStages": ["flowering", "grain-fill"],
+      "humidDiseaseNoteEn": "Check lower leaves for yellow/brown rust during humid or foggy mornings (confirm management with KVK).",
+      "humidDiseaseNoteHi": "नम या कोहरे वाली सुबह में गेहूँ की निचली पत्तियों पर पीला/भूरा रतुआ जांचें (प्रबंधन की पुष्टि KVK से करें)।"
+    },
+    "rice": {
+      "seasons": ["kharif"],
+      "rainToleranceNoteEn": "Standing water helps transplanted paddy, but heavy rain near maturity risks lodging and grain discoloration.",
+      "rainToleranceNoteHi": "रोपाई वाले धान को पानी की ज़रूरत होती है, पर पकने के समय भारी बारिश से फसल गिरने व दाने खराब होने का जोखिम रहता है।",
+      "humidDiseaseNoteEn": "Prolonged high humidity increases sheath blight and blast pressure; scout field edges.",
+      "humidDiseaseNoteHi": "लगातार अधिक नमी से धान में शीथ ब्लाइट/ब्लास्ट का जोखिम बढ़ता है; खेत की मेड़ व पत्तियाँ जांचें।"
+    },
+    "mustard": {
+      "seasons": ["rabi"],
+      "frostSensitiveStages": ["flowering", "grain-fill"],
+      "humidDiseaseNoteEn": "Cool, foggy conditions favour white rust and Alternaria blight in mustard; inspect pods and lower leaves.",
+      "humidDiseaseNoteHi": "ठंडे व कोहरे वाले मौसम में सरसों में सफेद रतुआ/झुलसा का जोखिम बढ़ता है; फलियों और निचली पत्तियों की जांच करें।"
+    },
+    "chickpea": {
+      "seasons": ["rabi"],
+      "frostSensitiveStages": ["flowering", "grain-fill"],
+      "humidDiseaseNoteEn": "Excess moisture and cloudiness during Rabi raise pod-rot and wilt watch in chickpea; ensure quick drainage.",
+      "humidDiseaseNoteHi": "रबी में अधिक नमी व बादलों से चने में फली सड़न/उखटा की निगरानी ज़रूरी है; जल निकासी साफ रखें।"
+    },
+    "potato": {
+      "seasons": ["rabi"],
+      "frostSensitiveStages": ["vegetative", "flowering", "grain-fill"],
+      "humidDiseaseNoteEn": "Cool, humid or foggy nights sharply increase late blight risk in potato; scout tops and confirm KVK bulletin.",
+      "humidDiseaseNoteHi": "ठंडी, नम या कोहरे वाली रातों में आलू में पछेती झुलसा का खतरा तेज़ी से बढ़ता है; पत्तियाँ जांचें और KVK बुलेटिन देखें।"
+    },
+    "tomato": {
+      "seasons": ["rabi", "kharif", "zaid"],
+      "frostSensitiveStages": ["sowing", "vegetative", "flowering", "grain-fill"],
+      "heatSensitiveStages": ["flowering"],
+      "humidDiseaseNoteEn": "High humidity and leaf wetness support early/late blight in tomato; prefer root-zone watering.",
+      "humidDiseaseNoteHi": "अधिक नमी से टमाटर में अगेती/पछेती झुलसा बढ़ता है; पत्तियाँ भिगोए बिना जड़ के पास सिंचाई करें।"
+    },
+    "onion": {
+      "seasons": ["rabi", "kharif"],
+      "humidDiseaseNoteEn": "High humidity slows neck curing after lifting onion and raises storage rot risk; keep lots airy and covered.",
+      "humidDiseaseNoteHi": "अधिक नमी से प्याज़ सुखाने में देरी व भंडारण सड़न बढ़ सकती है; उपज को हवादार व सूखे स्थान पर रखें।"
+    },
+    "soybean": {
+      "seasons": ["kharif"],
+      "rainToleranceNoteEn": "Soybean is sensitive to field waterlogging; keep surface drainage furrows open before heavy rains.",
+      "rainToleranceNoteHi": "सोयाबीन खेत में जलभराव के प्रति संवेदनशील है; भारी बारिश से पहले जल निकासी नालियाँ साफ रखें।"
+    },
+    "maize": {
+      "seasons": ["kharif", "rabi"],
+      "heatSensitiveStages": ["flowering"],
+      "rainToleranceNoteEn": "Maize roots suffer quickly from standing water; drain excess rainwater promptly during vegetative growth.",
+      "rainToleranceNoteHi": "मक्का की जड़ें खड़े पानी से जल्दी प्रभावित होती हैं; भारी बारिश के बाद अतिरिक्त पानी तुरंत निकालें।"
+    },
+    "cotton": {
+      "seasons": ["kharif"],
+      "rainToleranceNoteEn": "Rain on open cotton bolls spoils lint quality; harvest open bolls before rain and store dry.",
+      "rainToleranceNoteHi": "खुले कपास के टिंडों पर बारिश से रेशे की गुणवत्ता घटती है; बारिश से पहले चुनाई कर उपज सूखी रखें।"
+    }
+  }
+}

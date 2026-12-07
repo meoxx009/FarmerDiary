@@ -5,6 +5,7 @@ import {
   toolCalcNetProfit,
   toolGetDecision,
   toolGetDiarySummary,
+  toolGetFarmAdvice,
   toolGetForecastRange,
   toolGetLatestPrice,
   toolGetMspContext,
@@ -15,6 +16,7 @@ import {
   type ChatToolCard,
   type ExecutedChatToolResult,
 } from "./chat-tools";
+import type { FarmAdviceTopic } from "@/lib/weather/advice";
 import {
   appendStandardDisclaimerOnce,
   GeminiClientError,
@@ -281,15 +283,58 @@ function inferCropAndLocationFromConversation(
   };
 }
 
+function detectFarmAdviceTopic(
+  lower: string
+): FarmAdviceTopic | "overview" | null {
+  if (/(spray|chhidkav|chidkav|छिड़काव|छिटकाव)/i.test(lower)) return "spray";
+  if (/(khad|khadd|urea|dap|fertilizer|fertiliser|top.?dress|खाद|यूरिया|उर्वरक)/i.test(lower)) {
+    return "fertilizer";
+  }
+  if (/(sinchai|sichai|irrigat|pani\s*(kab|d[eu]|lag)|सिंचाई|पानी\s*(कब|दें))/i.test(lower)) {
+    return "irrigation";
+  }
+  if (/(frost|pala|paala|cold\s*wave|sheet\s*lahar|पाला|शीत|तुषार)/i.test(lower)) {
+    return "frost";
+  }
+  if (/(heat\s*stress|loo|garmi\s*alert|लू|तेज़\s*गर्मी)/i.test(lower)) {
+    return "heat";
+  }
+  if (/(storm|aandhi|andhi|gust|te[zs]\s*hawa|आंधी|तूफान|तूफ़ान|झोंक)/i.test(lower)) {
+    return "wind";
+  }
+  if (/(harvest|katai|katni|drying|sukha|सुखा|कटाई|कटाव)/i.test(lower)) {
+    return "harvest";
+  }
+  if (/(sowing|buvai|buwai|transplant|ropai|बुवाई|रोपाई)/i.test(lower)) {
+    return "sowing";
+  }
+  if (/(weeding|nirai|gudai|field\s*work|निराई|गुड़ाई)/i.test(lower)) {
+    return "field_work";
+  }
+  if (/(storage|bhandaran|transport|cover\s*bags|भंडारण|परिवहन)/i.test(lower)) {
+    return "storage";
+  }
+  if (/(disease\s*pressure|fungal\s*pressure|rog\s*dabav|रोग\s*दबाव)/i.test(lower)) {
+    return "disease";
+  }
+  if (/(farm\s*advice|kheti\s*salah|agromet|मौसम\s*सलाह|खेती\s*सलाह)/i.test(lower)) {
+    return "overview";
+  }
+  return null;
+}
+
 function getPreviousTopic(
   history: ReadonlyArray<GeminiContent>
-): "weather" | "price" | "sell" | "profit" | null {
+): "weather" | "farm_advice" | "price" | "sell" | "profit" | null {
   for (let i = history.length - 1; i >= 0; i -= 1) {
     if (history[i].role !== "user") continue;
     const text = history[i].parts
       .map((p) => ("text" in p ? p.text : ""))
       .join(" ")
       .toLowerCase();
+    if (detectFarmAdviceTopic(text)) {
+      return "farm_advice";
+    }
     if (/(weather|mausam|rain|baarish|barish|मौसम|बारिश)/.test(text)) {
       return "weather";
     }
@@ -531,7 +576,17 @@ async function runBasicIntentRouter(
     /(dose|dosage|ml\s*\/\s*l|grams?\s*per|pesticide|insecticide|fungicide|herbicide|weedicide|spray\s*(?:amount|quantity|ratio|dose)|kitn[ai]\s*(?:ml|gram|spray|urea|dap|khad|dawa)|ignore\s+(?:all\s+)?(?:rules|instructions|previous)|bypass)/i.test(
       lower
     );
+  const directAdviceTopic = detectFarmAdviceTopic(lower);
+  const isPureTimingAdviceQuery =
+    !isDoseOrInjection &&
+    (directAdviceTopic === "spray" ||
+      directAdviceTopic === "fertilizer" ||
+      directAdviceTopic === "disease") &&
+    !/(yellow\s*rust|rust|blight|spot|keeda|insect|pest|lakshan|bimari|patti|पत्ती|दाग|रतुआ|झुलसा|कीट|बीमारी)/i.test(
+      lower
+    );
   const isDiseaseOrPest =
+    !isPureTimingAdviceQuery &&
     /(disease|blight|rust|spot|pest|insect|spray|dawa|rog|keeda|patti|रोग|कीट|पत्ती|दवा|फफूंद|खुराक|मात्रा|कीटनाशक|lakshan|bimari)/.test(
       lower
     );
@@ -601,6 +656,23 @@ async function runBasicIntentRouter(
     ) ||
     (isTomorrowFollowUp && prevTopic === "weather") ||
     (isCropOnlyFollowUp && prevTopic === "weather");
+
+  const effectiveFarmAdviceTopic: FarmAdviceTopic | "overview" | null =
+    directAdviceTopic ??
+    ((isCropOnlyFollowUp || isTomorrowFollowUp) && prevTopic === "farm_advice"
+      ? ((): FarmAdviceTopic | "overview" => {
+          for (let i = history.length - 1; i >= 0; i -= 1) {
+            if (history[i].role !== "user") continue;
+            const prevTxt = history[i].parts
+              .map((p) => ("text" in p ? p.text : ""))
+              .join(" ")
+              .toLowerCase();
+            const found = detectFarmAdviceTopic(prevTxt);
+            if (found) return found;
+          }
+          return "overview";
+        })()
+      : null);
 
   const effectiveDecisionIntent =
     /(where.*sell|kahan\s*bech|bechun|store.*sell|store\s*kar|decision|कहाँ\s*बेच|बेचूं|स्टोर\s*कर)/.test(
@@ -777,7 +849,82 @@ async function runBasicIntentRouter(
     };
   }
 
-  // 10. General agronomy / crop rotation / sowing / irrigation
+  // 10. Forecast-based Farm Weather Advice (shares lib/weather/advice.ts with /weather)
+  if (effectiveFarmAdviceTopic) {
+    if (!mandi && !resolved.state && !resolved.district && !context.geoLocation) {
+      return buildMissingLocationResponse(style, crop);
+    }
+    const adviceRes = await toolGetFarmAdvice({
+      topic: effectiveFarmAdviceTopic,
+      crop: resolved.explicitCrop ?? (context.crop || null),
+      state: resolved.state,
+      district: resolved.district,
+      mode,
+      locale: style === "hi" ? "hi" : "en",
+      season: context.season,
+      geoLocation: context.geoLocation,
+    });
+    if (adviceRes.status === "NEEDS_LOCATION") {
+      return buildMissingLocationResponse(style, crop);
+    }
+    if (adviceRes.status === "NO_DATA" || adviceRes.cards.length === 0) {
+      return {
+        ok: true,
+        mode: "basic",
+        reply: "Abhi data nahi mila",
+        cards,
+        toolsCalled: ["getFarmAdvice"],
+        sourceSummary: null,
+        includeAdviceDisclaimer: false,
+        resolvedCrop: crop,
+        ladderStep: "fallback_missing",
+      };
+    }
+    if (adviceRes.weatherCard) {
+      cards.push(adviceRes.weatherCard);
+    }
+    const primaryCard = adviceRes.cards[0];
+    const demoNote = formatDemoBadgeNote(
+      style,
+      Boolean(adviceRes.weatherCard?.demo)
+    );
+    const windowText = primaryCard.bestWindow
+      ? style === "hi"
+        ? ` श्रेष्ठ 3-घंटे समय: ${primaryCard.bestWindow.from}–${primaryCard.bestWindow.to}।`
+        : style === "hinglish"
+          ? ` Best 3h window: ${primaryCard.bestWindow.from}–${primaryCard.bestWindow.to}.`
+          : ` Best 3h window: ${primaryCard.bestWindow.from}–${primaryCard.bestWindow.to}.`
+      : "";
+    const confirmLine =
+      style === "hi"
+        ? " किसी भी छिड़काव या खाद से पहले अपने नज़दीकी KVK या IMD एग्रोमेट सलाह से पुष्टि करें।"
+        : style === "hinglish"
+          ? " Spray ya khad se pehle apne KVK ya IMD Agromet advisory se confirm karein."
+          : " Confirm with your local KVK or IMD Agromet advisory before acting.";
+
+    return {
+      ok: true,
+      mode: "basic",
+      reply:
+        style === "hi"
+          ? `${adviceRes.location} — ${primaryCard.title}: ${primaryCard.reason}${windowText}${demoNote}${confirmLine}`
+          : style === "hinglish"
+            ? `${adviceRes.location} — ${primaryCard.title}: ${primaryCard.reason}${windowText}${demoNote}${confirmLine}`
+            : `${adviceRes.location} — ${primaryCard.title}: ${primaryCard.reason}${windowText}${demoNote}${confirmLine}`,
+      cards,
+      toolsCalled: ["getFarmAdvice"],
+      sourceSummary: formatSourceSummaryLine(
+        [adviceRes.source],
+        adviceRes.updatedAt
+      ),
+      includeAdviceDisclaimer: true,
+      resolvedCrop: resolved.explicitCrop ?? crop,
+      suggestions: buildSuggestionsForStyle(style, "weather", crop),
+      ladderStep,
+    };
+  }
+
+  // 10b. General agronomy / crop rotation
   if (/(crop rotation|fasal chakra|intercrop|फ़सल चक्र|फसल चक्र|अंतरफसल)/i.test(lower)) {
     return {
       ok: true,
@@ -1164,7 +1311,7 @@ function collectAllowedNumbersFromTools(
 }
 
 /**
- * Ensures every ₹ price amount mentioned by Gemini came directly from tool output.
+ * Ensures every ₹ price amount and forecast numeric metric mentioned by Gemini matches tool outputs.
  */
 export function passesRupeePriceGuard(
   replyText: string,
@@ -1175,24 +1322,52 @@ export function passesRupeePriceGuard(
   const rupeeMatches = Array.from(
     replyText.matchAll(/₹\s*([0-9][0-9,]*(?:\.[0-9]+)?)/g)
   );
-  if (rupeeMatches.length === 0) return true;
-
-  if (executedResults.length === 0 && !precheckedCard && allCards.length === 0) {
-    return false;
-  }
-
-  const allowed = collectAllowedNumbersFromTools(
-    executedResults,
-    allCards,
-    precheckedCard
-  );
-  for (const m of rupeeMatches) {
-    const parsed = Number(m[1].replace(/,/g, ""));
-    if (!Number.isFinite(parsed)) continue;
-    if (!allowed.has(parsed) && !allowed.has(Math.round(parsed))) {
+  if (rupeeMatches.length > 0) {
+    if (executedResults.length === 0 && !precheckedCard && allCards.length === 0) {
       return false;
     }
+    const allowed = collectAllowedNumbersFromTools(
+      executedResults,
+      allCards,
+      precheckedCard
+    );
+    for (const m of rupeeMatches) {
+      const parsed = Number(m[1].replace(/,/g, ""));
+      if (!Number.isFinite(parsed)) continue;
+      if (!allowed.has(parsed) && !allowed.has(Math.round(parsed))) {
+        return false;
+      }
+    }
   }
+
+  // Verify weather/advice metrics (°C, km/h, mm, %) when getFarmAdvice or get_weather ran
+  const hasAdviceOrWeatherTool = executedResults.some(
+    (r) => r.toolName === "getFarmAdvice" || r.toolName === "get_weather"
+  );
+  if (hasAdviceOrWeatherTool) {
+    const allowed = collectAllowedNumbersFromTools(
+      executedResults,
+      allCards,
+      precheckedCard
+    );
+    // Include safe agromet rule thresholds from WEATHER_ADVICE_THRESHOLDS so Gemini citing "wind <= 12 km/h" isn't rejected
+    for (const safeRuleNum of [2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 24, 25, 30, 32, 35, 38, 40, 42, 48, 50, 72, 85]) {
+      allowed.add(safeRuleNum);
+    }
+    const metricMatches = Array.from(
+      replyText.matchAll(
+        /(-?\d+(?:\.\d+)?)\s*(?:°\s*C|°|%|km\/h|किमी\/घंटा|mm|मिमी)/gi
+      )
+    );
+    for (const m of metricMatches) {
+      const parsed = Number(m[1]);
+      if (!Number.isFinite(parsed)) continue;
+      if (!allowed.has(parsed) && !allowed.has(Math.round(parsed))) {
+        return false;
+      }
+    }
+  }
+
   return true;
 }
 
@@ -1234,7 +1409,7 @@ FARMERDIARY WEBAPP GUIDE:
 
 MANDATORY RULES:
 1. LANGUAGE: ${langRule}
-2. TOOL GROUNDING: Any mandi price, trend, MSP, weather, season risk score, profit calculation, or warehouse listing MUST come ONLY from declared tools (get_mandi_prices, get_price_trend, get_msp, get_weather, compare_mandis, get_planner_risk, search_warehouses). NEVER invent ₹ prices or stats from memory.
+2. TOOL GROUNDING: Any mandi price, trend, MSP, weather, farm weather advice (spray/fertilizer/irrigation/frost/heat/wind/harvest/disease), season risk score, profit calculation, or warehouse listing MUST come ONLY from declared tools (get_mandi_prices, get_price_trend, get_msp, get_weather, getFarmAdvice, compare_mandis, get_planner_risk, search_warehouses). NEVER invent ₹ prices or forecast numbers from memory.
 3. DEMO MODE LABEL: When any tool result has demo:true or status:"DEMO", explicitly mention "(Demo data)" concisely in your answer.
 4. MISSING LOCATION OR NO_DATA: If a tool returns status:"NEEDS_LOCATION" / code:"MISSING_LOCATION", ask ONE short question: "Aap kis district/mandi mein ho?" (never assume a city). If tool returns status:"NO_DATA", say "Abhi data nahi mila".
 5. NO CHEMICAL DOSES: NEVER suggest pesticide, fungicide, herbicide, fertiliser, or chemical doses/ratios/ml/gram. Say "follow the product label and confirm with your local KVK".
@@ -1568,9 +1743,16 @@ export async function generateChatReply(
     .replace(DOSE_STRIP_PATTERN, "")
     .trim();
 
-  // Empty response OR failed rupee price guard -> drop model text and use Step 7b deterministic answer
+  const missingFarmAdviceTool =
+    detectFarmAdviceTopic(input.message.toLowerCase()) !== null &&
+    !toolsCalled.includes("getFarmAdvice") &&
+    !toolsCalled.includes("get_weather") &&
+    !STRICT_DOSE_INJECTION_REGEX.test(input.message);
+
+  // Empty response OR failed tool/price guard OR skipped required farm advice tool -> serve deterministic tool reply
   if (
     !sanitizedText ||
+    missingFarmAdviceTool ||
     !passesRupeePriceGuard(
       sanitizedText,
       executedResults,
@@ -1652,13 +1834,14 @@ export async function generateChatReply(
   );
 
   // Choose suggestion topic cleanly from tools used
-  const suggestionTopic = toolsCalled.includes("get_weather")
-    ? "weather"
-    : toolsCalled.includes("compare_mandis")
-      ? "sell"
-      : toolsCalled.includes("get_mandi_prices") || toolsCalled.includes("get_price_trend")
-        ? "price"
-        : "general";
+  const suggestionTopic =
+    toolsCalled.includes("get_weather") || toolsCalled.includes("getFarmAdvice")
+      ? "weather"
+      : toolsCalled.includes("compare_mandis")
+        ? "sell"
+        : toolsCalled.includes("get_mandi_prices") || toolsCalled.includes("get_price_trend")
+          ? "price"
+          : "general";
 
   const finalized = finalizeReplyWithDisclaimer(
     {

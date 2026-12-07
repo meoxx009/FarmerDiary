@@ -936,8 +936,38 @@ export interface TranslationDictionary {
     locationMissingDesc: string;
     setLocationCta: string;
     errorLoadMessage: string;
+    noDataMessage: string;
     retryBtn: string;
     noDataText: string;
+    staleUpdatedLabel: string;
+    allCropsLabel: string;
+    adviceCropFilterLabel: string;
+    adviceStageLabel: string;
+    stages: {
+      general: string;
+      sowing: string;
+      vegetative: string;
+      flowering: string;
+      "grain-fill": string;
+      harvest: string;
+    };
+    verdicts: {
+      DO_NOW: string;
+      GOOD_WINDOW: string;
+      WAIT: string;
+      AVOID: string;
+      WATCH: string;
+    };
+    warningBadge: string;
+    bestWindowPrefix: string;
+    askInChatBtn: string;
+    diseaseLinkBtn: string;
+    cardFooterTemplate: string;
+    kvkAgrometNote: string;
+    adviceEngine: {
+      titles: Record<string, string>;
+      reasons: Record<string, string>;
+    };
     conditions: {
       clear: string;
       partly_cloudy: string;

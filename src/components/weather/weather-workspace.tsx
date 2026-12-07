@@ -7,21 +7,28 @@ import {
   Droplets,
   ExternalLink,
   MapPin,
-  Sprout,
   Thermometer,
   WifiOff,
   Wind,
 } from "lucide-react";
 import { useI18n } from "@/i18n/i18n-context";
 import { useToday } from "@/hooks/use-today";
-import { getDistrictCoordinates, INDIAN_LOCATIONS } from "@/lib/data";
+import { CROPS, getCropById, getDistrictCoordinates, INDIAN_LOCATIONS, resolveCropId } from "@/lib/data";
 import { db } from "@/lib/dexie";
-import { deriveWeatherAdvice } from "@/lib/engine";
 import {
   toWeatherForecastForAdvice,
   wmoToDayCondition,
   type NormalizedWeatherPayload,
 } from "@/lib/open-meteo";
+import {
+  buildWeatherAdvice,
+  type FarmAdviceCard,
+  type FarmAdviceStage,
+} from "@/lib/weather/advice";
+import {
+  getDevWeatherScenario,
+  type DevScenarioResult,
+} from "@/lib/weather/dev-scenarios";
 import type { SeasonType } from "@/lib/types";
 import { useAppStore } from "@/stores/app-store";
 import { Shimmer } from "@/components/motion";
@@ -38,6 +45,7 @@ import {
   SkeletonCard,
 } from "@/components/ui";
 import { AnimatedWeatherIcon } from "./animated-weather-icon";
+import { WeatherAdviceGridCard } from "./weather-advice-card";
 
 const HourlyRainChart = dynamic(
   () => import("./hourly-rain-chart").then((m) => m.HourlyRainChart),
@@ -49,10 +57,34 @@ const HourlyRainChart = dynamic(
 
 const STALE_THRESHOLD_MS = 15 * 60 * 1000;
 
-interface WeatherApiSuccess extends NormalizedWeatherPayload {
-  ok: true;
+const ADVICE_FEATURED_CROPS = [
+  "wheat",
+  "rice",
+  "mustard",
+  "chana",
+  "potato",
+  "tomato",
+  "onion",
+  "soybean",
+  "maize",
+  "cotton",
+] as const;
+
+interface WeatherApiResponse {
+  ok?: boolean;
+  status?: "OK" | "NO_DATA" | "NEEDS_LOCATION";
   cached?: boolean;
   stale?: boolean;
+  data?: NormalizedWeatherPayload | null;
+  updatedAt?: string | null;
+  source?: "Open-Meteo";
+  fetchedAt?: string;
+  timezone?: "Asia/Kolkata";
+  current?: NormalizedWeatherPayload["current"];
+  today?: NormalizedWeatherPayload["today"];
+  daily?: NormalizedWeatherPayload["daily"];
+  hourly?: NormalizedWeatherPayload["hourly"];
+  hourlyRain?: NormalizedWeatherPayload["hourlyRain"];
 }
 
 interface StoredWeatherCache {
@@ -80,7 +112,6 @@ export function WeatherWorkspace() {
   const { locale, t } = useI18n();
   const w = t.weatherPage;
 
-  const storeCrop = useAppStore((s) => s.crop);
   const setStoreCrop = useAppStore((s) => s.setCrop);
   const stateCode = useAppStore((s) => s.state);
   const districtCode = useAppStore((s) => s.district);
@@ -89,8 +120,75 @@ export function WeatherWorkspace() {
   const { season: currentSeason } = useToday();
   const [seasonOverride, setSeasonOverride] = React.useState<SeasonType | null>(null);
   const season = seasonOverride ?? currentSeason.id;
+
+  // Crop precedence: user page selection > diary/profile season crop > last chat crop > All crops ("all")
+  const [pageCropChoice, setPageCropChoice] = React.useState<string | null>(null);
+  const [diaryCrop, setDiaryCrop] = React.useState<string | null>(null);
+  const [lastChatCrop, setLastChatCrop] = React.useState<string | null>(null);
+  const [stageChoice, setStageChoice] = React.useState<"general" | FarmAdviceStage>("general");
+
   const [retryTick, setRetryTick] = React.useState(0);
   const [locationSheetOpen, setLocationSheetOpen] = React.useState(false);
+
+  // Dev-only scenario fixture state (removed cleanly in NODE_ENV === "production")
+  const [devScenarioDismissed, setDevScenarioDismissed] = React.useState(false);
+  const devSearch = React.useSyncExternalStore(
+    () => () => {},
+    () =>
+      process.env.NODE_ENV !== "production" && typeof window !== "undefined"
+        ? window.location.search
+        : "",
+    () => ""
+  );
+  const devScenario: DevScenarioResult | null = React.useMemo(() => {
+    if (process.env.NODE_ENV === "production" || devScenarioDismissed || !devSearch) {
+      return null;
+    }
+    const param = new URLSearchParams(devSearch).get("scenario");
+    return param ? getDevWeatherScenario(param) : null;
+  }, [devSearch, devScenarioDismissed]);
+
+  React.useEffect(() => {
+    let active = true;
+    async function loadCropContext() {
+      try {
+        const seasons = await db.seasons.toArray();
+        const activeOrLatest =
+          seasons.find((s) => s.status === "active" && s.crop) ??
+          seasons.find((s) => Boolean(s.crop));
+        if (active && activeOrLatest?.crop) {
+          const cid = resolveCropId(activeOrLatest.crop);
+          setDiaryCrop(getCropById(cid)?.id ?? cid);
+        }
+      } catch {
+        // Ignore IndexedDB unavailability
+      }
+
+      if (typeof window !== "undefined") {
+        try {
+          const rawChatCrop = window.sessionStorage.getItem("farmerdiary-last-chat-crop");
+          if (active && rawChatCrop) {
+            const cid = resolveCropId(rawChatCrop);
+            const matched = getCropById(cid);
+            if (matched) setLastChatCrop(matched.id);
+          }
+        } catch {
+          // Ignore sessionStorage error
+        }
+      }
+    }
+    void loadCropContext();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const effectiveCrop =
+    pageCropChoice ??
+    (devScenario?.cropOverride ?? null) ??
+    diaryCrop ??
+    lastChatCrop ??
+    "all";
 
   const coords = React.useMemo<{ lat: number; lng: number } | null>(() => {
     if (
@@ -130,17 +228,18 @@ export function WeatherWorkspace() {
 
   const [state, setState] = React.useState<{
     key: string;
+    status: "OK" | "NO_DATA" | "NEEDS_LOCATION";
     weather: NormalizedWeatherPayload | null;
     isStale: boolean;
-    failed: boolean;
   } | null>(null);
 
-  const isLoading = coords !== null && state?.key !== requestKey;
+  const isLoading = !devScenario && coords !== null && state?.key !== requestKey;
 
   React.useEffect(() => {
-    if (!coords) {
+    if (devScenario || !coords) {
       return;
     }
+    const controller = new AbortController();
     let active = true;
     const { lat, lng } = coords;
     const cacheKey = `weather-v2-cache:${lat.toFixed(3)},${lng.toFixed(3)}`;
@@ -163,35 +262,46 @@ export function WeatherWorkspace() {
         if (!active) return;
         setState({
           key: requestKey,
+          status: cachedEntry ? "OK" : "NO_DATA",
           weather: cachedEntry?.payload ?? null,
           isStale: Boolean(cachedEntry),
-          failed: !cachedEntry,
         });
         return;
       }
 
       try {
         const res = await fetch(
-          `/api/weather?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+          `/api/weather?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`,
+          { signal: controller.signal }
         );
         if (res.ok) {
-          const payload: unknown = await res.json();
+          const payload = (await res.json()) as WeatherApiResponse;
+          if (payload.status === "NEEDS_LOCATION") {
+            if (!active) return;
+            setState({
+              key: requestKey,
+              status: "NEEDS_LOCATION",
+              weather: null,
+              isStale: false,
+            });
+            return;
+          }
+          const inner = payload.data ?? (payload as unknown as NormalizedWeatherPayload);
           if (
-            typeof payload === "object" &&
-            payload !== null &&
-            "ok" in payload &&
-            (payload as WeatherApiSuccess).ok === true &&
-            Array.isArray((payload as WeatherApiSuccess).daily)
+            payload.ok === true &&
+            payload.status !== "NO_DATA" &&
+            inner &&
+            Array.isArray(inner.daily)
           ) {
-            const apiData = payload as WeatherApiSuccess;
             const normalized: NormalizedWeatherPayload = {
-              source: apiData.source,
-              fetchedAt: apiData.fetchedAt,
-              timezone: apiData.timezone,
-              current: apiData.current,
-              today: apiData.today,
-              daily: apiData.daily,
-              hourlyRain: apiData.hourlyRain,
+              source: "Open-Meteo",
+              fetchedAt: inner.fetchedAt,
+              timezone: inner.timezone ?? "Asia/Kolkata",
+              current: inner.current,
+              today: inner.today,
+              daily: inner.daily,
+              hourly: inner.hourly,
+              hourlyRain: inner.hourlyRain,
             };
 
             await db.preferences
@@ -208,32 +318,37 @@ export function WeatherWorkspace() {
             if (!active) return;
             setState({
               key: requestKey,
+              status: "OK",
               weather: normalized,
-              isStale: Boolean(apiData.stale),
-              failed: false,
+              isStale: Boolean(payload.stale),
             });
             return;
           }
         }
-      } catch {
-        // Fall through to cached or error state
+      } catch (err) {
+        if (
+          controller.signal.aborted ||
+          (err instanceof Error && err.name === "AbortError")
+        ) {
+          return;
+        }
       }
 
       if (!active) return;
-      if (cachedEntry) {
+      if (cachedEntry && Date.now() - cachedEntry.savedAtMs < 6 * 60 * 60 * 1000) {
         const ageMs = Date.now() - cachedEntry.savedAtMs;
         setState({
           key: requestKey,
+          status: "OK",
           weather: cachedEntry.payload,
           isStale: ageMs >= STALE_THRESHOLD_MS || true,
-          failed: false,
         });
       } else {
         setState({
           key: requestKey,
+          status: "NO_DATA",
           weather: null,
           isStale: false,
-          failed: true,
         });
       }
     }
@@ -241,8 +356,25 @@ export function WeatherWorkspace() {
     void load();
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [coords, requestKey]);
+  }, [coords, requestKey, devScenario]);
+
+  const effectiveStatus: "OK" | "NO_DATA" | "NEEDS_LOCATION" = devScenario
+    ? devScenario.status
+    : !coords
+      ? "NEEDS_LOCATION"
+      : state?.key === requestKey
+        ? state.status
+        : "OK";
+
+  const weather: NormalizedWeatherPayload | null = devScenario
+    ? devScenario.weather
+    : state?.key === requestKey
+      ? state.weather
+      : null;
+
+  const isStaleData = !devScenario && state?.key === requestKey && state.isStale;
 
   const seasonOptions = React.useMemo(
     () => [
@@ -253,30 +385,80 @@ export function WeatherWorkspace() {
     [w.seasonTypes]
   );
 
-  const weather = state?.key === requestKey ? state.weather : null;
-
-  const adviceForecast = React.useMemo(() => {
-    if (!weather || !coords) return null;
-    return toWeatherForecastForAdvice(weather, coords.lat, coords.lng);
-  }, [weather, coords]);
+  const stageOptions = React.useMemo(
+    () => [
+      { value: "general", label: w.stages.general },
+      { value: "sowing", label: w.stages.sowing },
+      { value: "vegetative", label: w.stages.vegetative },
+      { value: "flowering", label: w.stages.flowering },
+      { value: "grain-fill", label: w.stages["grain-fill"] },
+      { value: "harvest", label: w.stages.harvest },
+    ],
+    [w.stages]
+  );
 
   const adviceCards = React.useMemo(
     () =>
-      deriveWeatherAdvice({
-        crop: storeCrop,
+      buildWeatherAdvice({
+        forecast: weather,
+        crop: effectiveCrop === "all" ? null : effectiveCrop,
+        stage: stageChoice === "general" ? null : stageChoice,
         season,
-        forecast: adviceForecast,
       }),
-    [storeCrop, season, adviceForecast]
+    [weather, effectiveCrop, stageChoice, season]
+  );
+
+  const adviceChipCrops = React.useMemo(() => {
+    const base = [...ADVICE_FEATURED_CROPS] as string[];
+    if (effectiveCrop !== "all" && !base.includes(effectiveCrop)) {
+      base.unshift(effectiveCrop);
+    }
+    return base;
+  }, [effectiveCrop]);
+
+  const effectiveCropLabel = React.useMemo(() => {
+    if (effectiveCrop === "all") return w.allCropsLabel;
+    const found = CROPS.find((c) => c.id === effectiveCrop);
+    if (!found) return effectiveCrop;
+    return locale === "hi" ? found.nameHi : found.nameEn;
+  }, [effectiveCrop, locale, w.allCropsLabel]);
+
+  const buildChatQuestion = React.useCallback(
+    (title: string, card: FarmAdviceCard, cropDisplay: string): string => {
+      const cropText =
+        effectiveCrop === "all"
+          ? ""
+          : locale === "hi"
+            ? ` (${cropDisplay})`
+            : ` for ${cropDisplay}`;
+      if (locale === "hi") {
+        return `${title}${cropText} के लिए मौसम सलाह समझाएं`;
+      }
+      if (card.category === "spray") {
+        return effectiveCrop === "all"
+          ? "spray kab karu"
+          : `spray kab karu for ${effectiveCrop}`;
+      }
+      if (card.category === "fertilizer") {
+        return effectiveCrop === "all"
+          ? "khad kab dalu"
+          : `khad kab dalu for ${effectiveCrop}`;
+      }
+      if (card.category === "irrigation") {
+        return "aaj sinchai karu?";
+      }
+      return `${title}${cropText} — explain weather advice`;
+    },
+    [effectiveCrop, locale]
   );
 
   const formatDayDate = (isoDate: string) => {
-    const dt = new Date(`${isoDate}T00:00:00Z`);
+    const dt = new Date(`${isoDate}T12:00:00+05:30`);
     return dt.toLocaleDateString(locale === "hi" ? "hi-IN" : "en-IN", {
       weekday: "short",
       day: "2-digit",
       month: "short",
-      timeZone: "UTC",
+      timeZone: "Asia/Kolkata",
     });
   };
 
@@ -287,6 +469,9 @@ export function WeatherWorkspace() {
         weather.current.windKmph
       )
     : "partly_cloudy";
+
+  // Preserve unused import satisfaction on legacy advice adapter if referenced cleanly
+  void toWeatherForecastForAdvice;
 
   return (
     <div className="flex flex-col gap-6">
@@ -312,9 +497,12 @@ export function WeatherWorkspace() {
               </p>
               <CropCombobox
                 ariaLabel={w.cropLabel}
-                value={storeCrop}
+                value={effectiveCrop === "all" ? "wheat" : effectiveCrop}
                 onChange={(val) => {
-                  if (val) setStoreCrop(val);
+                  if (val) {
+                    setPageCropChoice(val);
+                    setStoreCrop(val);
+                  }
                 }}
               />
             </div>
@@ -335,7 +523,7 @@ export function WeatherWorkspace() {
       </Glass>
 
       {/* Missing location state: show Set location CTA without fake default city */}
-      {!coords ? (
+      {effectiveStatus === "NEEDS_LOCATION" ? (
         <Glass
           variant="blue"
           data-testid="weather-missing-location"
@@ -365,7 +553,7 @@ export function WeatherWorkspace() {
       ) : (
         <>
           {/* Stale cached data warning */}
-          {state?.isStale && weather && (
+          {isStaleData && weather && (
             <Glass
               variant="frost"
               role="status"
@@ -378,7 +566,7 @@ export function WeatherWorkspace() {
                   <span>{w.offlineCachedNotice}</span>
                 </span>
                 <LastUpdated
-                  prefix={t.foundation.lastUpdatedPrefix}
+                  prefix={w.staleUpdatedLabel.replace("{time}", "").trim() || t.foundation.lastUpdatedPrefix}
                   timestamp={weather.fetchedAt}
                 />
               </div>
@@ -386,16 +574,24 @@ export function WeatherWorkspace() {
           )}
 
           {isLoading ? (
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-5" data-testid="weather-loading-skeleton">
               <SkeletonCard className="min-h-[240px]" />
-              <SkeletonCard className="min-h-[180px]" />
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <SkeletonCard className="min-h-[160px]" />
+                <SkeletonCard className="min-h-[160px]" />
+                <SkeletonCard className="min-h-[160px]" />
+                <SkeletonCard className="min-h-[160px]" />
+              </div>
             </div>
-          ) : state?.failed || !weather ? (
+          ) : effectiveStatus === "NO_DATA" || !weather ? (
             <div data-testid="weather-error-state">
               <ErrorRetry
-                message={w.errorLoadMessage}
+                message={w.noDataMessage}
                 retryLabel={w.retryBtn}
-                onRetry={() => setRetryTick((n) => n + 1)}
+                onRetry={() => {
+                  setDevScenarioDismissed(true);
+                  setRetryTick((n) => n + 1);
+                }}
               />
             </div>
           ) : (
@@ -431,7 +627,7 @@ export function WeatherWorkspace() {
                     </div>
 
                     <div className="flex flex-col items-end gap-1.5">
-                      {state?.isStale && (
+                      {isStaleData && (
                         <span className="rounded-full border border-ink/15 bg-white/85 px-2.5 py-0.5 text-[11px] font-semibold text-ink">
                           {w.staleLabel}
                         </span>
@@ -573,44 +769,111 @@ export function WeatherWorkspace() {
                 </div>
               </Glass>
 
-              {/* Existing rule-based Advice Cards */}
-              <div className="flex flex-col gap-3">
-                <h2 className="font-display text-lg font-bold text-ink">
-                  {w.adviceSectionTitle}
-                </h2>
+              {/* Crop & season forecast-based farm advice grid */}
+              <section className="flex flex-col gap-4" aria-labelledby="weather-advice-heading">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+                  <div>
+                    <h2
+                      id="weather-advice-heading"
+                      className="font-display text-lg font-bold text-ink sm:text-xl"
+                    >
+                      {w.adviceSectionTitle}
+                    </h2>
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div className="w-full sm:w-[220px]">
+                    <p className="mb-1 text-xs font-semibold tracking-wider uppercase text-ink-muted">
+                      {w.adviceStageLabel}
+                    </p>
+                    <SelectField
+                      ariaLabel={w.adviceStageLabel}
+                      value={stageChoice}
+                      onValueChange={(v) =>
+                        setStageChoice(v as "general" | FarmAdviceStage)
+                      }
+                      options={stageOptions}
+                    />
+                  </div>
+                </div>
+
+                {/* Instant crop chip selector (+ All crops), zero network refetch */}
+                <div
+                  className="flex flex-wrap items-center gap-2"
+                  role="group"
+                  aria-label={w.adviceCropFilterLabel}
+                  data-testid="weather-advice-crop-chips"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setPageCropChoice("all")}
+                    className={`min-h-[34px] rounded-full border px-3 py-1 text-xs font-bold transition ${
+                      effectiveCrop === "all"
+                        ? "border-ink/40 bg-blue-soft text-ink shadow-xs"
+                        : "border-ink/15 bg-white/75 text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {w.allCropsLabel}
+                  </button>
+                  {adviceChipCrops.map((cid) => {
+                    const entry = CROPS.find((c) => c.id === cid);
+                    const label = entry
+                      ? locale === "hi"
+                        ? entry.nameHi
+                        : entry.nameEn
+                      : cid;
+                    const active = effectiveCrop === cid;
+                    return (
+                      <button
+                        key={cid}
+                        type="button"
+                        onClick={() => {
+                          setPageCropChoice(cid);
+                          setStoreCrop(cid);
+                        }}
+                        className={`min-h-[34px] rounded-full border px-3 py-1 text-xs font-bold transition ${
+                          active
+                            ? "border-ink/40 bg-blue-soft text-ink shadow-xs"
+                            : "border-ink/15 bg-white/75 text-ink-muted hover:text-ink"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div
+                  className="grid grid-cols-1 gap-4 md:grid-cols-2"
+                  data-testid="weather-advice-grid"
+                >
                   {adviceCards.map((card) => (
-                    <Glass key={card.id} variant="frost" className="p-5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-ink/12 bg-blue-soft">
-                            <Sprout className="h-4 w-4 text-ink" strokeWidth={1.5} />
-                          </span>
-                          <h3 className="font-display text-base font-bold text-ink">
-                            {locale === "hi" ? card.titleHi : card.titleEn}
-                          </h3>
-                        </div>
-                      </div>
-
-                      <p className="mt-2.5 text-sm leading-relaxed text-ink-muted">
-                        {locale === "hi" ? card.adviceHi : card.adviceEn}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink/10 pt-2.5 text-xs">
-                        <span className="rounded-full border border-ink/15 bg-blue-soft/60 px-2.5 py-0.5 font-semibold text-ink">
-                          {w.adviceSourcePrefix}{" "}
-                          {card.verified ? card.source : w.generalGuidanceLabel}
-                        </span>
-                      </div>
-                    </Glass>
+                    <WeatherAdviceGridCard
+                      key={card.id}
+                      card={card}
+                      dict={t}
+                      locale={locale}
+                      cropLabel={effectiveCropLabel}
+                      updatedClockLabel={formatUpdatedTime(weather.fetchedAt, locale)}
+                      onBuildChatQuestion={buildChatQuestion}
+                    />
                   ))}
                 </div>
-              </div>
+              </section>
 
-              {/* Warning note + AIDisclaimer */}
+              {/* Confirmation note + IMD Agromet + Disclaimer */}
               <Glass variant="clear" className="flex flex-col gap-3 p-4 sm:p-5">
-                <p className="text-sm font-semibold text-ink">{w.warningNote}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-ink">{w.kvkAgrometNote}</p>
+                  <a
+                    href="https://agromet.imd.gov.in/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[32px] items-center gap-1 text-xs font-bold text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-ink"
+                  >
+                    <span>{w.imdLinkLabel}</span>
+                    <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.5} />
+                  </a>
+                </div>
                 <AIDisclaimer />
               </Glass>
             </>

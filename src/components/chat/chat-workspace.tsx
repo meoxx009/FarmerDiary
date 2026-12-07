@@ -363,6 +363,11 @@ export function ChatWorkspace() {
           setActiveMode(payload.mode);
           if (payload.resolvedCrop) {
             setChatResolvedCrop({ baseCrop: cropId, crop: payload.resolvedCrop });
+            try {
+              window.sessionStorage.setItem("farmerdiary-last-chat-crop", payload.resolvedCrop);
+            } catch {
+              // ignore storage failures
+            }
           }
           const botMsg: ChatMessage = {
             id: `b-${Date.now()}-${reqSeq}`,
@@ -425,6 +430,11 @@ export function ChatWorkspace() {
               setActiveMode(payload.mode);
               if (payload.resolvedCrop) {
                 setChatResolvedCrop({ baseCrop: cropId, crop: payload.resolvedCrop });
+                try {
+                  window.sessionStorage.setItem("farmerdiary-last-chat-crop", payload.resolvedCrop);
+                } catch {
+                  // ignore storage failures
+                }
               }
               const finalBotMsg: ChatMessage = {
                 id: streamingMsgId,
