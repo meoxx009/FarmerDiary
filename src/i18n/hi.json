@@ -1074,6 +1074,8 @@
     "voiceErrorGeneric": "आवाज़ ठीक से समझ नहीं आई — कृपया फिर प्रयास करें।",
     "sendBtn": "भेजें",
     "typingLabel": "सहायक सोच रहा है...",
+    "slowWaitLabel": "थोड़ा समय लग रहा है...",
+    "setLocationChip": "राज्य / ज़िला चुनें",
     "errorReply": "Abhi data nahi mila — कृपया कुछ देर बाद पुनः प्रयास करें।",
     "offlineNotice": "ऑफलाइन: चैट भेजने के लिए इंटरनेट कनेक्शन आवश्यक है।",
     "cardPriceLabel": "ताज़ा दैनिक भाव",

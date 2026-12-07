@@ -978,6 +978,8 @@ export interface TranslationDictionary {
     voiceErrorGeneric: string;
     sendBtn: string;
     typingLabel: string;
+    slowWaitLabel: string;
+    setLocationChip: string;
     errorReply: string;
     offlineNotice: string;
     cardPriceLabel: string;

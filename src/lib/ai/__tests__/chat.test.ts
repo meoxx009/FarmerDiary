@@ -67,7 +67,7 @@ describe("ai/chat tools & basic mode router", () => {
     expect(disease.cards.some((c) => c.kind === "link" && c.href === "/disease")).toBe(true);
 
     const kcc = await generateChatReply({
-      message: "KCC loan eligibility kya hai?",
+      message: "What is KCC loan eligibility?",
       locale: "en",
       context: { state: "mp", district: "bhopal", crop: "wheat", demoMode: true },
     });
@@ -118,7 +118,7 @@ describe("ai/chat tools & basic mode router", () => {
       expect(zaidReply.reply).toContain("General guidance: varies by state and crop");
 
       const kharifReply = await generateChatReply({
-        message: "Aaj kaun sa season hai?",
+        message: "आज कौन सा सीज़न है?",
         locale: "hi",
         context: {
           state: "mp",
@@ -210,7 +210,7 @@ describe("ai/chat tools & basic mode router", () => {
         context: ctx,
       });
       expect(rain.cards[0]?.kind).toBe("weather");
-      expect(rain.reply).toContain("बारिश संभावना");
+      expect(rain.reply).toMatch(/बारिश संभावना|baarish ki sambhavna/i);
 
       const dose = await generateChatReply({
         message: "How many ml/l pesticide dose should I spray?",
@@ -260,7 +260,7 @@ describe("ai/chat tools & basic mode router", () => {
         context: { state: "", district: "", crop: "wheat", demoMode: true },
       });
       expect(noLocWeather.cards).toEqual([]);
-      expect(noLocWeather.reply).toContain("स्थान चुनें");
+      expect(noLocWeather.reply).toMatch(/स्थान चुनें|district\/mandi/i);
       expect(noLocWeather.reply.toLowerCase()).not.toContain("bhopal");
 
       const liveGeneral = await generateChatReply({

@@ -47,11 +47,13 @@ export function ErrorRetry({
   message,
   retryLabel,
   onRetry,
+  errorCode,
   className,
 }: {
   message: string;
   retryLabel: string;
   onRetry: () => void;
+  errorCode?: string;
   className?: string;
 }) {
   return (
@@ -70,7 +72,17 @@ export function ErrorRetry({
             aria-hidden="true"
           />
         </span>
-        <p className="text-base font-medium text-ink">{message}</p>
+        <div className="flex flex-col">
+          <p className="text-base font-medium text-ink">{message}</p>
+          {errorCode && (
+            <span
+              data-testid="error-code-label"
+              className="text-[11px] font-medium text-ink-muted"
+            >
+              {errorCode}
+            </span>
+          )}
+        </div>
       </div>
 
       <Button variant="secondary" size="sm" showDot={false} onClick={onRetry}>

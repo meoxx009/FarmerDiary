@@ -77,16 +77,22 @@ const GEMINI_TIMEOUT_MS = 20_000;
 export class GeminiClientError extends Error {
   readonly code: GeminiErrorCode;
   readonly httpStatus: number;
+  readonly providerStatus?: number;
+  readonly detailCode?: string;
 
   constructor(
     code: GeminiErrorCode,
     message: string = code,
-    httpStatus = code === "AI_BUSY" ? 503 : 502
+    httpStatus = code === "AI_BUSY" ? 503 : 502,
+    providerStatus?: number,
+    detailCode?: string
   ) {
     super(message);
     this.name = "GeminiClientError";
     this.code = code;
     this.httpStatus = httpStatus;
+    this.providerStatus = providerStatus;
+    this.detailCode = detailCode;
   }
 }
 
@@ -109,7 +115,8 @@ export function getGeminiServerConfig(): {
   assertServerGeminiContext();
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const model = process.env.GEMINI_MODEL?.trim();
-  const rawFallback = process.env.GEMINI_FALLBACK_MODEL?.trim() || "";
+  const rawFallback =
+    process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-2.5-flash-lite";
   const fallbackModel =
     rawFallback && rawFallback !== model ? rawFallback : null;
 
@@ -211,15 +218,20 @@ function extractPartsFromCandidatePayload(payload: unknown): {
 
   let text = "";
   const functionCalls: GeminiFunctionCall[] = [];
+  const cleanModelParts: GeminiPart[] = [];
   for (const part of parts) {
-    if (part && "text" in part && typeof part.text === "string") {
+    if (!part) continue;
+    if ("text" in part && typeof part.text === "string") {
       text += part.text;
+      if (part.text.length > 0) {
+        cleanModelParts.push(part);
+      }
     } else if (
-      part &&
       "functionCall" in part &&
       part.functionCall &&
       typeof part.functionCall.name === "string"
     ) {
+      cleanModelParts.push(part);
       functionCalls.push({
         id: part.functionCall.id,
         name: part.functionCall.name,
@@ -231,7 +243,7 @@ function extractPartsFromCandidatePayload(payload: unknown): {
       });
     }
   }
-  return { text, functionCalls, modelParts: parts };
+  return { text, functionCalls, modelParts: cleanModelParts };
 }
 
 function buildGeminiRequestBody(options: GeminiCallOptions): string {
@@ -287,22 +299,34 @@ async function fetchGeminiWithRetry(
       });
 
       if (res.status === 429) {
-        // Never retry on 429
-        throw new GeminiClientError("AI_BUSY", "AI_BUSY", 503);
+        // Never retry 429 on same model
+        throw new GeminiClientError("AI_BUSY", "AI_BUSY", 503, 429, "E_RATE_429");
       }
 
       if (res.status >= 500 && res.status <= 599) {
         if (attempt === 0) {
           continue;
         }
-        throw new GeminiClientError("AI_ERROR", "AI_ERROR", 502);
+        throw new GeminiClientError(
+          res.status === 503 ? "AI_BUSY" : "AI_ERROR",
+          "AI_ERROR",
+          res.status === 503 ? 503 : 502,
+          res.status,
+          `E_HTTP_${res.status}`
+        );
       }
 
       if (!res.ok) {
         if (await isQuotaExceededResponse(res)) {
-          throw new GeminiClientError("AI_BUSY", "AI_BUSY", 503);
+          throw new GeminiClientError("AI_BUSY", "AI_BUSY", 503, res.status, "E_QUOTA");
         }
-        throw new GeminiClientError("AI_ERROR", "AI_ERROR", 502);
+        throw new GeminiClientError(
+          "AI_ERROR",
+          `HTTP_${res.status}`,
+          502,
+          res.status,
+          `E_HTTP_${res.status}`
+        );
       }
 
       return res;
@@ -310,7 +334,15 @@ async function fetchGeminiWithRetry(
       if (err instanceof GeminiClientError) {
         throw err;
       }
-      throw new GeminiClientError("AI_ERROR", "AI_ERROR", 502);
+      const isAbort =
+        err instanceof DOMException && err.name === "AbortError";
+      throw new GeminiClientError(
+        "AI_ERROR",
+        isAbort ? "TIMEOUT" : "NETWORK_OR_STREAM_ERROR",
+        isAbort ? 504 : 502,
+        0,
+        isAbort ? "E_TIMEOUT" : "E_PROVIDER"
+      );
     } finally {
       clearTimeout(timer);
     }
@@ -418,7 +450,7 @@ async function streamGeminiTurnForModel(
 export async function streamGeminiTurn(
   options: GeminiCallOptions,
   onTextDelta?: (delta: string) => void
-): Promise<GeminiTurnResult> {
+): Promise<GeminiTurnResult & { usedFallbackModel?: boolean }> {
   const { apiKey, model, fallbackModel } = getGeminiServerConfig();
   const fetcher = options.fetchImpl ?? fetch;
   const timeoutMs = options.timeoutMs ?? GEMINI_TIMEOUT_MS;
@@ -446,7 +478,7 @@ export async function streamGeminiTurn(
     if (!fallbackModel || emittedAnyDelta) {
       throw err;
     }
-    return streamGeminiTurnForModel(
+    const fallbackTurn = await streamGeminiTurnForModel(
       fallbackModel,
       apiKey,
       options,
@@ -455,6 +487,7 @@ export async function streamGeminiTurn(
       timeoutMs,
       trackedOnDelta
     );
+    return { ...fallbackTurn, usedFallbackModel: true };
   }
 }
 

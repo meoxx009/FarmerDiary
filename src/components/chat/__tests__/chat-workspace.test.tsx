@@ -210,9 +210,80 @@ describe("ChatWorkspace request lifecycle & stale-response guard", () => {
       false
     );
 
-    // 4. Error state renders Retry instead of canned answer
+    // 4. Error state renders Retry + muted errorCode and resends last user message cleanly
     await submitText("Trigger Error");
     await flushEffects(40);
     expect(container.textContent).toContain("Retry");
+    expect(container.querySelector('[data-testid="error-code-label"]')).toBeTruthy();
+
+    // Tapping Retry resends "Trigger Error" cleanly
+    const retryBtn = Array.from(container.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Retry")
+    );
+    expect(retryBtn).toBeTruthy();
+    await act(async () => {
+      retryBtn!.click();
+    });
+    await flushEffects(30);
+    expect(payloads[payloads.length - 1]?.message).toBe("Trigger Error");
+  });
+
+  it("excludes welcome/error uiOnly items from sent history, sends {lastCrop, state, district}, and allows tapping follow-up chips", async () => {
+    const sentBodies: Array<{
+      message: string;
+      history?: Array<{ role: string; text: string }>;
+      context: { state: string; district: string; crop: string; lastCrop?: string };
+    }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((url, init) => {
+      if (String(url).includes("/api/health")) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ ok: true, sources: { chatAssistant: { status: "configured" } } }), {
+            status: 200,
+          })
+        );
+      }
+      const body = JSON.parse(String(init?.body)) as (typeof sentBodies)[number];
+      sentBodies.push(body);
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            mode: "gemini",
+            reply: "Tamatar rate Bhopal me ₹1,850/qtl (Demo data).",
+            cards: [],
+            sourceSummary: "Source: Agmarknet · Updated today",
+            includeAdviceDisclaimer: true,
+            resolvedCrop: "tomato",
+            suggestions: ["Tomato kahan bechu?"],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      );
+    });
+
+    await renderChat();
+    await flushEffects(30);
+    await submitText("tamatar ka bhav batao");
+    await flushEffects(40);
+
+    expect(sentBodies[0].history).toEqual([]);
+    expect(sentBodies[0].context.state).toBe("mp");
+    expect(sentBodies[0].context.district).toBe("bhopal");
+
+    // Tap rendered follow-up suggestion chip -> sends it with lastCrop === "tomato"
+    const chip = Array.from(
+      container.querySelectorAll('[data-testid="chat-followup-chips"] button')
+    )[0] as HTMLButtonElement | undefined;
+    expect(chip?.textContent).toContain("Tomato kahan bechu?");
+    await act(async () => {
+      chip!.click();
+    });
+    await flushEffects(40);
+
+    expect(sentBodies[1].message).toBe("Tomato kahan bechu?");
+    expect(sentBodies[1].context.lastCrop).toBe("tomato");
+    expect(sentBodies[1].history?.[0]?.role).toBe("user");
+    expect(sentBodies[1].history?.every((h) => !h.text.includes("Ask about daily mandi rates"))).toBe(true);
   });
 });

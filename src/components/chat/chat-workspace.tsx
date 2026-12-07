@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -34,13 +35,24 @@ import {
 } from "@/components/ui";
 import { ChatToolCards } from "./chat-tool-cards";
 
+const LocationSheet = dynamic(
+  () => import("@/components/shell/location-sheet").then((m) => m.LocationSheet),
+  { ssr: false }
+);
+
+const CLIENT_SLOW_WAIT_MS = 8_000;
+const CLIENT_TIMEOUT_MS = 28_000;
+
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text: string;
+  uiOnly?: boolean;
   cards?: ReadonlyArray<ChatToolCard>;
   sourceSummary?: string | null;
   includeAdviceDisclaimer?: boolean;
+  suggestions?: ReadonlyArray<string>;
+  needsLocation?: boolean;
 }
 
 interface ChatApiSuccess {
@@ -50,6 +62,9 @@ interface ChatApiSuccess {
   cards: ReadonlyArray<ChatToolCard>;
   sourceSummary?: string | null;
   includeAdviceDisclaimer: boolean;
+  resolvedCrop?: string;
+  suggestions?: ReadonlyArray<string>;
+  needsLocation?: boolean;
 }
 
 function stripDisclaimerText(
@@ -86,14 +101,26 @@ export function ChatWorkspace() {
       id: "welcome",
       role: "assistant",
       text: cp.welcomeMessage,
+      uiOnly: true,
     },
   ]);
   const [inputText, setInputText] = React.useState("");
   const [isSending, setIsSending] = React.useState(false);
+  const [isSlowWait, setIsSlowWait] = React.useState(false);
+  const [locationOpen, setLocationOpen] = React.useState(false);
   const [activeMode, setActiveMode] = React.useState<"basic" | "gemini">("basic");
   const [isOffline, setIsOffline] = React.useState(false);
+  const [chatResolvedCrop, setChatResolvedCrop] = React.useState<{
+    baseCrop: string;
+    crop: string;
+  } | null>(null);
+  const lastCrop =
+    chatResolvedCrop && chatResolvedCrop.baseCrop === cropId
+      ? chatResolvedCrop.crop
+      : cropId;
   const [chatErrorState, setChatErrorState] = React.useState<{
     kind: "busy" | "rate_limit";
+    errorCode?: string;
     retryText?: string;
   } | null>(null);
 
@@ -102,10 +129,15 @@ export function ChatWorkspace() {
   const abortControllerRef = React.useRef<AbortController | null>(null);
   const latestReqSeqRef = React.useRef(0);
   const messagesRef = React.useRef(messages);
+  const lastCropRef = React.useRef(lastCrop);
 
   React.useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  React.useEffect(() => {
+    lastCropRef.current = lastCrop;
+  }, [lastCrop]);
 
   React.useEffect(() => {
     return () => {
@@ -173,11 +205,30 @@ export function ChatWorkspace() {
       abortControllerRef.current = controller;
       const reqSeq = ++latestReqSeqRef.current;
 
+      let timedOut = false;
+      const slowTimer = window.setTimeout(() => {
+        if (latestReqSeqRef.current === reqSeq) {
+          setIsSlowWait(true);
+        }
+      }, CLIENT_SLOW_WAIT_MS);
+      const timeoutTimer = window.setTimeout(() => {
+        if (latestReqSeqRef.current === reqSeq) {
+          timedOut = true;
+          controller.abort();
+        }
+      }, CLIENT_TIMEOUT_MS);
+
       stopListening();
       clearSttError();
       setChatErrorState(null);
+      setIsSlowWait(false);
 
       const snapshotBeforeSend = messagesRef.current;
+      const lastUserText = isRetry
+        ? ([...snapshotBeforeSend]
+            .reverse()
+            .find((m) => m.role === "user" && !m.uiOnly)?.text ?? trimmed)
+        : trimmed;
 
       if (!isRetry) {
         const userMsg: ChatMessage = {
@@ -190,12 +241,15 @@ export function ChatWorkspace() {
       }
 
       if (typeof navigator !== "undefined" && !navigator.onLine) {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(timeoutTimer);
         setMessages((prev) => [
           ...prev,
           {
             id: `b-off-${Date.now()}-${reqSeq}`,
             role: "assistant",
             text: cp.offlineNotice,
+            uiOnly: true,
           },
         ]);
         return;
@@ -208,7 +262,7 @@ export function ChatWorkspace() {
         try {
           expenses = await db.expenses
             .where("crop")
-            .equals(cropId)
+            .equals(lastCropRef.current || cropId)
             .toArray();
         } catch {
           expenses = [];
@@ -221,9 +275,8 @@ export function ChatWorkspace() {
           0
         );
 
-        const recentHistory = snapshotBeforeSend
-          .filter((m) => m.id !== "welcome" && m.id !== "welcome-reset")
-          .slice(-6)
+        const cleanTurns = snapshotBeforeSend
+          .filter((m) => !m.uiOnly && m.id !== "welcome" && m.id !== "welcome-reset")
           .map((m) => ({
             role: m.role,
             text: stripDisclaimerText(
@@ -232,7 +285,10 @@ export function ChatWorkspace() {
               t.foundation.aiBannerHi
             ).slice(0, 1000),
           }))
-          .filter((m) => m.text.length > 0);
+          .filter((m) => m.text.length > 0)
+          .slice(-20);
+        const firstUserIdx = cleanTurns.findIndex((m) => m.role === "user");
+        const recentHistory = firstUserIdx >= 0 ? cleanTurns.slice(firstUserIdx) : [];
 
         const res = await fetch("/api/chat", {
           method: "POST",
@@ -243,14 +299,15 @@ export function ChatWorkspace() {
             Accept: "text/event-stream",
           },
           body: JSON.stringify({
-            message: trimmed,
+            message: lastUserText,
             history: recentHistory,
             locale,
             stream: true,
             context: {
               state: stateCode,
               district: districtCode,
-              crop: cropId,
+              crop: lastCropRef.current || cropId,
+              lastCrop: lastCropRef.current || cropId,
               demoMode,
               today,
               season: season.id,
@@ -265,7 +322,7 @@ export function ChatWorkspace() {
               diarySummary: {
                 totalSpent,
                 entryCount: expenses.length,
-                crop: cropId,
+                crop: lastCropRef.current || cropId,
               },
             },
           }),
@@ -288,7 +345,11 @@ export function ChatWorkspace() {
           ) {
             setChatErrorState({ kind: "rate_limit" });
           } else {
-            setChatErrorState({ kind: "busy", retryText: trimmed });
+            setChatErrorState({
+              kind: "busy",
+              errorCode: errJson?.code ?? `E_HTTP_${res.status}`,
+              retryText: lastUserText,
+            });
           }
           return;
         }
@@ -300,6 +361,9 @@ export function ChatWorkspace() {
             return;
           }
           setActiveMode(payload.mode);
+          if (payload.resolvedCrop) {
+            setChatResolvedCrop({ baseCrop: cropId, crop: payload.resolvedCrop });
+          }
           const botMsg: ChatMessage = {
             id: `b-${Date.now()}-${reqSeq}`,
             role: "assistant",
@@ -307,6 +371,8 @@ export function ChatWorkspace() {
             cards: payload.cards,
             sourceSummary: payload.sourceSummary ?? null,
             includeAdviceDisclaimer: payload.includeAdviceDisclaimer,
+            suggestions: payload.suggestions,
+            needsLocation: payload.needsLocation,
           };
           setMessages((prev) => [...prev, botMsg]);
           return;
@@ -343,7 +409,6 @@ export function ChatWorkspace() {
               if (!delta) return;
               if (!messageInserted) {
                 messageInserted = true;
-                setIsSending(false);
                 setMessages((prev) => [
                   ...prev,
                   { id: streamingMsgId, role: "assistant", text: delta },
@@ -358,7 +423,9 @@ export function ChatWorkspace() {
             } else if (currentEvent === "done") {
               const payload = parsed as ChatApiSuccess;
               setActiveMode(payload.mode);
-              setIsSending(false);
+              if (payload.resolvedCrop) {
+                setChatResolvedCrop({ baseCrop: cropId, crop: payload.resolvedCrop });
+              }
               const finalBotMsg: ChatMessage = {
                 id: streamingMsgId,
                 role: "assistant",
@@ -366,6 +433,8 @@ export function ChatWorkspace() {
                 cards: payload.cards,
                 sourceSummary: payload.sourceSummary ?? null,
                 includeAdviceDisclaimer: payload.includeAdviceDisclaimer,
+                suggestions: payload.suggestions,
+                needsLocation: payload.needsLocation,
               };
               setMessages((prev) =>
                 messageInserted
@@ -375,14 +444,17 @@ export function ChatWorkspace() {
               messageInserted = true;
             } else if (currentEvent === "error") {
               const code = (parsed as { code?: string }).code;
-              setIsSending(false);
               if (messageInserted) {
                 setMessages((prev) => prev.filter((m) => m.id !== streamingMsgId));
               }
               setChatErrorState(
                 code === "RATE_LIMIT"
                   ? { kind: "rate_limit" }
-                  : { kind: "busy", retryText: trimmed }
+                  : {
+                      kind: "busy",
+                      errorCode: code ?? "E_PROVIDER",
+                      retryText: lastUserText,
+                    }
               );
             }
           } catch {
@@ -408,16 +480,31 @@ export function ChatWorkspace() {
           processSseLine(sseBuffer);
         }
       } catch (err) {
+        if (timedOut && latestReqSeqRef.current === reqSeq) {
+          setChatErrorState({
+            kind: "busy",
+            errorCode: "E_TIMEOUT",
+            retryText: lastUserText,
+          });
+          return;
+        }
         if (
           (err instanceof DOMException && err.name === "AbortError") ||
           latestReqSeqRef.current !== reqSeq
         ) {
           return;
         }
-        setChatErrorState({ kind: "busy", retryText: trimmed });
+        setChatErrorState({
+          kind: "busy",
+          errorCode: "E_PROVIDER",
+          retryText: lastUserText,
+        });
       } finally {
+        window.clearTimeout(slowTimer);
+        window.clearTimeout(timeoutTimer);
         if (latestReqSeqRef.current === reqSeq) {
           setIsSending(false);
+          setIsSlowWait(false);
         }
       }
     },
@@ -469,8 +556,10 @@ export function ChatWorkspace() {
         id: "welcome-reset",
         role: "assistant",
         text: cp.welcomeMessage,
+        uiOnly: true,
       },
     ]);
+    setChatResolvedCrop(null);
   };
 
   const handleMicToggle = () => {
@@ -573,8 +662,9 @@ export function ChatWorkspace() {
           </div>
         )}
 
-        {messages.map((msg) => {
+        {messages.map((msg, msgIdx) => {
           const isSpeakingThis = speakingId === msg.id;
+          const isLatestMsg = msgIdx === messages.length - 1;
           const cleanDisplayText = stripDisclaimerText(
             msg.text,
             t.foundation.aiBanner,
@@ -632,7 +722,25 @@ export function ChatWorkspace() {
                 </div>
 
                 {msg.cards && msg.cards.length > 0 && (
-                  <ChatToolCards t={t} locale={locale} cards={msg.cards} />
+                  <ChatToolCards
+                    t={t}
+                    locale={locale}
+                    cards={msg.cards}
+                    onOpenLocation={() => setLocationOpen(true)}
+                  />
+                )}
+
+                {msg.needsLocation && (
+                  <div className="mt-2.5">
+                    <button
+                      type="button"
+                      data-testid="chat-set-location-chip"
+                      onClick={() => setLocationOpen(true)}
+                      className="inline-flex min-h-[44px] w-fit cursor-pointer items-center gap-2 rounded-full border border-ink bg-lime px-4 py-2 text-xs font-bold text-ink transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    >
+                      <span>{cp.setLocationChip}</span>
+                    </button>
+                  </div>
                 )}
 
                 {msg.sourceSummary && (
@@ -657,6 +765,28 @@ export function ChatWorkspace() {
                   </div>
                 )}
               </div>
+
+              {!isGuestOrAnon &&
+                msg.role === "assistant" &&
+                isLatestMsg &&
+                !isSending &&
+                msg.suggestions &&
+                msg.suggestions.length > 0 && (
+                  <div
+                    data-testid="chat-followup-chips"
+                    className="mt-2 flex flex-wrap gap-1.5"
+                  >
+                    {msg.suggestions.map((chipText) => (
+                      <Chip
+                        key={chipText}
+                        onClick={() => void sendMessage(chipText)}
+                        className="bg-white/85 text-xs hover:bg-blue-soft/65"
+                      >
+                        {chipText}
+                      </Chip>
+                    ))}
+                  </div>
+                )}
             </div>
           );
         })}
@@ -665,6 +795,7 @@ export function ChatWorkspace() {
           <ErrorRetry
             message={t.foundation.aiBusyMessage}
             retryLabel={t.foundation.aiRetryBtn}
+            errorCode={chatErrorState.errorCode}
             onRetry={() => {
               if (chatErrorState.retryText) {
                 void sendMessage(chatErrorState.retryText, true);
@@ -686,7 +817,10 @@ export function ChatWorkspace() {
         )}
 
         {isSending && (
-          <div className="glass-frost flex w-fit items-center gap-2 rounded-[20px] px-4 py-3 text-xs font-medium text-ink-muted">
+          <div
+            data-testid="chat-typing-indicator"
+            className="glass-frost flex w-fit items-center gap-2 rounded-[20px] px-4 py-3 text-xs font-medium text-ink-muted"
+          >
             <span className="flex items-center gap-1" aria-hidden="true">
               {[0, 1, 2].map((dot) => (
                 <motion.span
@@ -705,7 +839,7 @@ export function ChatWorkspace() {
                 />
               ))}
             </span>
-            <span>{cp.typingLabel}</span>
+            <span>{isSlowWait ? cp.slowWaitLabel : cp.typingLabel}</span>
           </div>
         )}
 
@@ -837,6 +971,10 @@ export function ChatWorkspace() {
           {cp.voicePrivacyNote}
         </p>
       </div>
+
+      {locationOpen && (
+        <LocationSheet open={locationOpen} onOpenChange={setLocationOpen} />
+      )}
     </Glass>
   );
 }

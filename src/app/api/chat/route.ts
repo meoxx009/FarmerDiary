@@ -8,6 +8,8 @@ import {
   requireAiRouteAccess,
 } from "@/lib/ai/rate-limit";
 
+export const maxDuration = 30;
+
 export async function POST(request: NextRequest) {
   const startedAt = Date.now();
   let status = 200;
@@ -36,7 +38,7 @@ export async function POST(request: NextRequest) {
 
     const chatInput = {
       ...parsed.data,
-      history: (parsed.data.history ?? []).slice(-6),
+      history: (parsed.data.history ?? []).slice(-20),
     };
 
     const wantsStream =
@@ -84,10 +86,13 @@ export async function POST(request: NextRequest) {
         } catch (err) {
           if (err instanceof GeminiClientError) {
             status = err.httpStatus;
-            sendEvent("error", { ok: false, code: err.code });
+            sendEvent("error", {
+              ok: false,
+              code: err.detailCode ?? err.code,
+            });
           } else {
             status = 500;
-            sendEvent("error", { ok: false, code: "AI_ERROR" });
+            sendEvent("error", { ok: false, code: "E_PROVIDER" });
           }
         } finally {
           logAiRouteMetric("/api/chat", status, startedAt);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createSupabaseAdminClient } from "@/lib/auth/supabase-admin";
 import {
+  CROPS,
   getCropById,
   getDistrictCoordinates,
   getForecast,
@@ -12,6 +13,7 @@ import {
   getMspForCrop,
   listWarehouses,
   matchStateAndDistrict,
+  resolveCropId,
 } from "@/lib/data";
 import { fetchAgmarknetLive } from "@/lib/data/server/agmarknet";
 import { getStoredPriceHistory } from "@/lib/data/server/history-store";
@@ -55,6 +57,7 @@ export const DiaryContextSchema = z.object({
 export const ChatHistoryItemSchema = z.object({
   role: z.enum(["user", "assistant"]),
   text: z.string().trim().min(1).max(1000),
+  uiOnly: z.boolean().optional(),
 });
 
 export type ChatHistoryItem = z.infer<typeof ChatHistoryItemSchema>;
@@ -68,6 +71,7 @@ export const ChatRequestSchema = z.object({
       state: z.string().max(16).optional().default(""),
       district: z.string().max(32).optional().default(""),
       crop: z.string().max(32).optional().default("wheat"),
+      lastCrop: z.string().max(32).optional(),
       demoMode: z.boolean().optional().default(true),
       today: z.string().max(16).optional(),
       season: z.enum(["kharif", "rabi", "zaid"]).optional(),
@@ -446,7 +450,8 @@ export async function toolGetWeather(
   mode: DataMode,
   locale: "hi" | "en",
   season?: SeasonType,
-  geoLocation?: { latitude: number; longitude: number }
+  geoLocation?: { latitude: number; longitude: number },
+  dayIndex = 0
 ): Promise<ChatToolWeatherCard | null> {
   if (!state && !district && !geoLocation) {
     return null;
@@ -454,11 +459,18 @@ export async function toolGetWeather(
   const coords = geoLocation
     ? { lat: geoLocation.latitude, lon: geoLocation.longitude }
     : getDistrictCoordinates(state, district);
-  const forecast = await getForecast(coords.lat, coords.lon, mode);
+  let forecast: WeatherForecast | null = null;
+  if (mode === "live" || mode === "demo") {
+    forecast = await fetchLiveOpenMeteoForecast(coords.lat, coords.lon);
+  }
+  if (!forecast && mode === "demo") {
+    forecast = await getForecast(coords.lat, coords.lon, "demo");
+  }
   if (!forecast || forecast.days.length === 0) return null;
 
   const activeSeason = season ?? getSeasonFor(getToday()).id;
-  const today = forecast.days[0];
+  const clampedIdx = Math.min(Math.max(0, dayIndex), forecast.days.length - 1);
+  const targetDay = forecast.days[clampedIdx] ?? forecast.days[0];
   const advice = deriveWeatherAdvice({
     crop,
     season: activeSeason,
@@ -469,10 +481,10 @@ export async function toolGetWeather(
   return {
     kind: "weather",
     locationLabel: district || state || "GPS location",
-    tempMinC: today.tempMinC,
-    tempMaxC: today.tempMaxC,
-    rainProbPct: today.rainProbPct,
-    windKmh: today.windKmh,
+    tempMinC: targetDay.tempMinC,
+    tempMaxC: targetDay.tempMaxC,
+    rainProbPct: targetDay.rainProbPct,
+    windKmh: targetDay.windKmh,
     adviceTitle: topAdvice
       ? locale === "hi"
         ? topAdvice.titleHi
@@ -710,6 +722,46 @@ function validateAllowedCrop(rawCrop: unknown): ReturnType<typeof getCropById> {
   if (direct) return direct;
   const aliased = CROP_ALIAS_HINTS[cleaned.toLowerCase()];
   if (aliased) return getCropById(aliased);
+  const resolved = resolveCropId(cleaned);
+  return getCropById(resolved);
+}
+
+/**
+ * Matches any English, Hindi (Devanagari), or Hinglish crop term inside free text
+ * against CROP_ALIAS_HINTS + the full CROPS catalogue.
+ */
+export function detectExplicitCropFromText(text: string): string | null {
+  const lower = text.replace(/\u093C/g, "").trim().toLowerCase();
+  if (!lower) return null;
+
+  for (const [alias, cropId] of Object.entries(CROP_ALIAS_HINTS)) {
+    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(lower)) {
+      return cropId;
+    }
+  }
+
+  for (const c of CROPS) {
+    const terms = [c.nameHi, c.nameEn.toLowerCase(), c.id, ...c.aliases];
+    for (const term of terms) {
+      const cleanTerm = term.replace(/\u093C/g, "").trim().toLowerCase();
+      if (cleanTerm.length < 3) continue;
+      if (/[\u0900-\u097F]/.test(cleanTerm)) {
+        if (lower.includes(cleanTerm)) return c.id;
+      } else {
+        const escaped = cleanTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(lower)) {
+          return c.id;
+        }
+      }
+    }
+  }
+
+  const tokens = lower.split(/[\s,?.!।/]+/).filter((t) => t.length >= 3);
+  for (const token of tokens) {
+    const match = validateAllowedCrop(token);
+    if (match) return match.id;
+  }
   return null;
 }
 
@@ -827,11 +879,54 @@ export async function executeChatFunctionCall(
   if (input.simulateToolFailure) {
     return {
       toolName: name,
-      response: { code: "NO_DATA", message: "Abhi data nahi mila" },
+      response: { status: "NO_DATA", code: "NO_DATA", message: "Abhi data nahi mila" },
       cards: [],
       includeAdviceDisclaimer: false,
     };
   }
+
+  try {
+    const result = await executeChatFunctionCallInner(name, rawArgs, input);
+    const resp = result.response;
+    if (!("status" in resp)) {
+      const code = typeof resp.code === "string" ? resp.code : "";
+      const derivedStatus =
+        code === "MISSING_LOCATION"
+          ? "NEEDS_LOCATION"
+          : code === "NO_DATA" || code === "UNKNOWN_TOOL"
+            ? "NO_DATA"
+            : resp.demo === true
+              ? "DEMO"
+              : "OK";
+      result.response = {
+        status: derivedStatus,
+        ...(result.source ? { source: result.source } : {}),
+        ...(result.fetchedAt ? { updatedAt: result.fetchedAt } : {}),
+        ...resp,
+      };
+    }
+    return result;
+  } catch (err) {
+    const safeMsg = err instanceof Error ? err.message.slice(0, 80) : "Tool error";
+    return {
+      toolName: name,
+      response: {
+        status: "NO_DATA",
+        code: "TOOL_ERROR",
+        error: safeMsg,
+        message: "Abhi data nahi mila",
+      },
+      cards: [],
+      includeAdviceDisclaimer: false,
+    };
+  }
+}
+
+async function executeChatFunctionCallInner(
+  name: string,
+  rawArgs: Record<string, unknown>,
+  input: ChatRequestInput
+): Promise<ExecutedChatToolResult> {
 
   const realPricesActive =
     process.env.DATA_MODE === "live" &&
@@ -1372,8 +1467,27 @@ export async function executeChatFunctionCall(
           ? rawSeason
           : getNextSeason(today).id;
 
-      const stateCode = input.context.state || "mp";
-      const districtCode = input.context.district || "bhopal";
+      const loc = resolveStateDistrictFilter(
+        sanitizeShortString(rawArgs.state, 40),
+        sanitizeShortString(rawArgs.district, 64),
+        input.context.state,
+        input.context.district
+      );
+      if (!loc.stateCode && !loc.districtCode) {
+        return {
+          toolName: name,
+          response: {
+            status: "NEEDS_LOCATION",
+            code: "MISSING_LOCATION",
+            message: "Aap kis district/mandi mein ho?",
+            crop: cropMeta.id,
+          },
+          cards: [],
+          includeAdviceDisclaimer: false,
+        };
+      }
+      const stateCode = loc.stateCode;
+      const districtCode = loc.districtCode;
       const mandiId = resolvePrimaryMandiId(stateCode, districtCode);
       const coords = input.context.geoLocation
         ? {

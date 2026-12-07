@@ -1074,6 +1074,8 @@
     "voiceErrorGeneric": "Could not hear voice input clearly — please try again.",
     "sendBtn": "Send",
     "typingLabel": "Checking mandi & weather tools...",
+    "slowWaitLabel": "Thoda time lag raha hai...",
+    "setLocationChip": "Choose state / district",
     "errorReply": "Abhi data nahi mila — please retry in a moment.",
     "offlineNotice": "Offline: reconnect to query the chat assistant.",
     "cardPriceLabel": "Latest daily rate",

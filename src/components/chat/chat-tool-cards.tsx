@@ -11,9 +11,15 @@ export interface ChatToolCardsProps {
   t: TranslationDictionary;
   locale: Locale;
   cards: ReadonlyArray<ChatToolCard>;
+  onOpenLocation?: () => void;
 }
 
-export function ChatToolCards({ t, locale, cards }: ChatToolCardsProps) {
+export function ChatToolCards({
+  t,
+  locale,
+  cards,
+  onOpenLocation,
+}: ChatToolCardsProps) {
   const c = t.chatPage;
   const dec = t.homeDashboard.decision;
 
@@ -223,6 +229,21 @@ export function ChatToolCards({ t, locale, cards }: ChatToolCardsProps) {
                 entries)
               </p>
             </div>
+          );
+        }
+
+        if (card.href === "#set-location") {
+          return (
+            <button
+              key={`loc-link-${idx}`}
+              type="button"
+              data-testid="chat-set-location-chip"
+              onClick={onOpenLocation}
+              className="inline-flex min-h-[44px] w-fit cursor-pointer items-center gap-2 rounded-full border border-ink bg-lime px-4 py-2 text-xs font-bold text-ink transition-transform active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+            >
+              <span>{locale === "hi" ? card.labelHi : card.labelEn}</span>
+              <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.8} />
+            </button>
           );
         }
 

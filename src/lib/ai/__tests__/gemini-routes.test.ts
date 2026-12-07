@@ -46,8 +46,9 @@ describe("shared Gemini client & protected AI routes", () => {
     ).rejects.toMatchObject({ code: "AI_ERROR" });
 
     vi.stubEnv("GEMINI_MODEL", "gemini-2.5-flash");
+    vi.stubEnv("GEMINI_FALLBACK_MODEL", "gemini-2.5-flash");
 
-    // 429 -> immediate AI_BUSY, 1 call only (never retry 429)
+    // 429 -> immediate AI_BUSY, 1 call only on the model (never retry 429 on same model)
     const fetch429 = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const urlStr = String(input);
       expect(urlStr).not.toContain("secret-dummy-value-12345");
@@ -294,7 +295,7 @@ describe("shared Gemini client & protected AI routes", () => {
     expect(hugeRes.status).toBe(400);
   });
 
-  it("Test 5: Gemini 429 on AI routes returns AI_BUSY without leaking keys/URLs and enforces daily RATE_LIMIT", async () => {
+  it("Test 5: Gemini 429 on /api/chat degrades gracefully via tool fallback (200 OK) without leaking keys/URLs and enforces daily RATE_LIMIT on /api/disease", async () => {
     vi.stubEnv("GEMINI_API_KEY", "secret-dummy-value-12345");
     vi.stubEnv("GEMINI_MODEL", "gemini-2.5-flash");
 
@@ -315,13 +316,17 @@ describe("shared Gemini client & protected AI routes", () => {
         "busy-user"
       )
     );
-    expect(busyRes.status).toBe(503);
+    expect(busyRes.status).toBe(200);
     const busyBody = (await busyRes.json()) as {
       ok: boolean;
-      code: string;
+      mode: string;
+      reply: string;
+      ladderStep?: string;
     };
-    expect(busyBody.ok).toBe(false);
-    expect(busyBody.code).toBe("AI_BUSY");
+    expect(busyBody.ok).toBe(true);
+    expect(busyBody.mode).toBe("basic");
+    expect(busyBody.ladderStep).toBe("fallback_tool");
+    expect(busyBody.reply).toContain("₹");
     expect(JSON.stringify(busyBody)).not.toContain("secret-dummy-value-12345");
     expect(JSON.stringify(busyBody)).not.toContain("generativelanguage.googleapis.com");
 
@@ -408,8 +413,12 @@ describe("shared Gemini client & protected AI routes", () => {
         );
       }
 
-      // Turn 2 receives functionResponse parts for exactly 3 calls
-      const fnTurn = body.contents?.find((c) => c.role === "function");
+      // Turn 2 receives functionResponse parts under role: "user" (Gemini REST API requirement) for exactly 3 calls
+      const fnTurn = body.contents?.find(
+        (c) =>
+          c.role === "user" &&
+          c.parts.some((p) => "functionResponse" in p)
+      );
       expect(fnTurn?.parts).toHaveLength(3);
       return new Response(
         JSON.stringify({
